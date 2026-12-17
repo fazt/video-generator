@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generador de Videos Promocionales</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --success: #10b981;
+      --error: #ef4444;
+      --pending: #f59e0b;
+      --bg: #0f172a;
+      --bg-light: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #334155;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      padding: 1rem 2rem;
+      border-radius: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    header {
+      cursor: pointer;
+    }
+
+    .home-link {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: rgba(255,255,255,0.8);
+      font-size: 0.9rem;
+    }
+
+    .section {
+      background: var(--bg-light);
+      border-radius: 1rem;
+      padding: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      color: var(--text);
+      font-size: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    input[type="file"]::file-selector-button {
+      padding: 0.5rem 1rem;
+      background: var(--primary);
+      border: none;
+      border-radius: 0.375rem;
+      color: white;
+      cursor: pointer;
+      margin-right: 1rem;
+    }
+
+    /* ===== DRAG & DROP ZONE ===== */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 1rem;
+      padding: 3rem 2rem;
+      text-align: center;
+      transition: all 0.3s ease;
+      cursor: pointer;
+      background: var(--bg);
+    }
+
+    .drop-zone:hover {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .drop-zone.drag-over {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.1);
+      transform: scale(1.01);
+    }
+
+    .drop-zone.dragging {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .drop-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .drop-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .drop-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .drop-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+
+    .drop-hint code {
+      background: var(--bg-light);
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+    }
+
+    .file-preview {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--bg-light);
+      border-radius: 0.5rem;
+      margin-top: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    .file-preview-icon {
+      font-size: 2rem;
+    }
+
+    .file-preview-info h4 {
+      font-size: 0.95rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .file-preview-info p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .file-preview-remove {
+      margin-left: auto;
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--error);
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 0.375rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+
+    .file-preview-remove:hover {
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.875rem 1.75rem;
+      background: var(--primary);
+      border: none;
+      border-radius: 0.5rem;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-success {
+      background: var(--success);
+    }
+
+    .btn-success:hover {
+      background: #059669;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .status-pending {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+    }
+
+    .status-running {
+      background: rgba(99, 102, 241, 0.2);
+      color: #818cf8;
+    }
+
+    .status-completed {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+    }
+
+    .status-error {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .product-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .product-card.running {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary), 0 8px 24px rgba(99, 102, 241, 0.1);
+    }
+
+    .product-card.done:hover,
+    .product-card.running:hover,
+    .product-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15);
+    }
+
+    /* ==== PREVISUALIZADOR DE IMAGEN DEL PRODUCTO ==== */
+    .product-image-preview {
+      aspect-ratio: 4 / 3;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+
+    .product-image-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .product-image-placeholder {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 1.5rem;
+    }
+
+    .product-image-placeholder .placeholder-icon {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    .product-image-placeholder .placeholder-text {
+      font-size: 0.8rem;
+    }
+
+    .product-image-badge {
+      position: absolute;
+      top: 0.75rem;
+      left: 0.75rem;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 0.25rem 0.625rem;
+      border-radius: 0.375rem;
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+
+    .product-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .product-header h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .product-header p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .steps-list {
+      padding: 1rem;
+    }
+
+    .step-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .step-item:last-child {
+      border-bottom: none;
+    }
+
+    .step-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid transparent;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .video-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+
+    .video-preview {
+      aspect-ratio: 9 / 16;
+      max-height: 400px;
+      margin: 0 auto;
+      background: #000;
+    }
+
+    .video-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .video-info {
+      padding: 1rem;
+    }
+
+    .video-info h4 {
+      font-size: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      flex: 1;
+      margin-left: 1rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.3s;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .alert {
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .alert-warning {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+    }
+
+    .alert-error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .flex {
+      display: flex;
+    }
+
+    .items-center {
+      align-items: center;
+    }
+
+    .justify-between {
+      justify-content: space-between;
+    }
+
+    .gap-2 {
+      gap: 0.5rem;
+    }
+
+    .gap-4 {
+      gap: 1rem;
+    }
+
+    .mb-4 {
+      margin-bottom: 1rem;
+    }
+
+    .mt-4 {
+      margin-top: 1rem;
+    }
+
+    .text-sm {
+      font-size: 0.875rem;
+    }
+
+    .text-muted {
+      color: var(--text-muted);
+    }
+
+    /* ===== HISTORIAL ===== */
+    .history-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .history-item:hover {
+      border-color: var(--primary);
+    }
+
+    .history-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+
+    .history-item-info {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .history-item-info span {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .history-item-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .history-item-actions .btn {
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+    }
+
+    .history-item-actions .btn-danger {
+      margin-left: auto;
+    }
+
+    /* ===== AÑADIDOS ===== */
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-small {
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-danger {
+      background: transparent;
+      border: 1px solid rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--error);
+      color: white;
+    }
+
+    .file-photos {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .file-photos-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin-top: 0.5rem;
+    }
+
+    .file-photos-list span {
+      background: var(--bg-light);
+      border: 1px solid var(--border);
+      border-radius: 0.375rem;
+      padding: 0.125rem 0.5rem;
+      font-size: 0.75rem;
+    }
+
+    .file-photos-list span.bad {
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .product-image-placeholder.warning .placeholder-text {
+      color: #fcd34d;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    a.btn {
+      text-decoration: none;
+    }
+
+    .status-ready {
+      background: rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+    }
+
+    .status-interrupted {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+    }
+
+    .step-detail {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+    }
+
+    .step-error {
+      font-size: 0.75rem;
+      color: #fca5a5;
+      padding: 0 0 0.5rem 2rem;
+      word-break: break-word;
+    }
+
+    .product-footer {
+      padding: 0 1rem 1rem;
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .product-card.done {
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .card-video video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 440px;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .card-guion {
+      padding: 0.75rem 1rem 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .product-card .product-footer {
+      padding-top: 0.75rem;
+    }
+
+    .steps-details summary {
+      cursor: pointer;
+      padding: 0 1rem 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .steps-details .steps-list {
+      padding-top: 0;
+    }
+
+    .batch-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .connection {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .connection.offline {
+      color: #fbbf24;
+    }
+
+    .flex-wrap {
+      flex-wrap: wrap;
+    }
+
+    .mt-1 {
+      margin-top: 0.25rem;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="flex items-center justify-between flex-wrap gap-4">
+        <a href="/" class="home-link" title="Ir a la página principal">
+          <h1>🎬 Generador de Videos Promocionales</h1>
+          <p>Crea videos verticales por lote desde tu CSV de productos usando BytePlus ModelArk</p>
+        </a>
+        <div class="header-actions">
+          <button id="new-btn" class="btn btn-small btn-ghost">➕ Nuevo lote</button>
+          <button id="history-btn" class="btn btn-small btn-ghost">📜 Historial</button>
+          <a href="/flow/" id="flow-link" class="btn btn-small btn-ghost" target="_blank" rel="noopener noreferrer" title="Ver el flujo de generación del lote en otra pestaña">🔄 Flujo</a>
+          <button id="config-btn" class="btn btn-small btn-ghost">⚙️ Configuración</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Vista: Configuración -->
+    <div id="config-view" class="view">
+      <div class="section">
+        <h2 class="section-title">⚙️ Configuración</h2>
+
+        <div id="config-alert" class="alert alert-warning mb-4">
+          <strong>¡Bienvenido!</strong> Configura tu API Key de BytePlus ModelArk para empezar.
+        </div>
+
+        <div class="form-group">
+          <label for="api-key">API Key (ARK_API_KEY)</label>
+          <input type="password" id="api-key" placeholder="Introduce tu API Key..." autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="base-url">Base URL</label>
+          <input type="text" id="base-url" value="https://ark.ap-southeast.bytepluses.com/api/v3">
+          <p class="text-sm text-muted mt-1">Esta es la API de pago por uso. NO uses la del Coding Plan.</p>
+        </div>
+
+        <button id="save-config-btn" class="btn">Guardar Configuración</button>
+      </div>
+    </div>
+
+    <!-- Vista: Subir CSV -->
+    <div id="upload-view" class="view">
+      <div id="active-banner"></div>
+
+      <div class="section">
+        <h2 class="section-title">📁 Subir CSV de Productos</h2>
+
+        <div class="alert alert-warning">
+          <strong>Formato CSV:</strong> separado por comas o punto y coma (Excel).<br>
+          Columnas: <code>nombre</code>, <code>características</code>, <code>precio</code>, <code>foto</code> (opcional: URL o nombre de archivo).<br>
+          Si la columna <code>foto</code>/<code>imagen</code> tiene nombres de archivo (p. ej. <code>raspberry.jpg</code>), selecciona o arrastra esas imágenes <strong>junto con el CSV</strong>.
+        </div>
+
+        <div class="drop-zone" id="drop-zone">
+          <span class="drop-icon">📄</span>
+          <div class="drop-title">Arrastra tu CSV aquí (y sus imágenes)</div>
+          <div class="drop-subtitle">o haz click para seleccionar: puedes elegir varios archivos a la vez</div>
+          <div class="drop-hint">
+            Columnas: <code>nombre</code>, <code>características</code>, <code>precio</code>, <code>foto</code>
+          </div>
+          <input type="file" id="csv-file" accept=".csv,image/*" multiple style="display: none;">
+        </div>
+        <input type="file" id="photo-files" accept="image/*" multiple style="display: none;">
+
+        <div id="file-preview-container" class="hidden">
+          <div class="file-preview">
+            <span class="file-preview-icon">📊</span>
+            <div class="file-preview-info">
+              <h4 id="file-name">productos.csv</h4>
+              <p id="file-size">—</p>
+            </div>
+            <button class="btn btn-small btn-ghost" id="add-photos-upload-btn">➕ Añadir imágenes</button>
+            <button class="file-preview-remove" id="remove-file-btn">✗ Quitar</button>
+          </div>
+          <div id="file-photos" class="file-photos"></div>
+        </div>
+
+        <button id="upload-btn" class="btn mt-4" disabled>📤 Subir y Ver Productos</button>
+      </div>
+    </div>
+
+    <!-- Vista: Lote (preparado / en progreso / interrumpido) -->
+    <div id="progress-view" class="view">
+      <div class="section">
+        <div class="batch-toolbar">
+          <h2 class="section-title" style="margin: 0; padding: 0; border: none;" id="batch-title">🔄 Lote</h2>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="connection" class="connection"></span>
+            <span id="batch-status"></span>
+            <button id="start-batch-btn" class="btn btn-success btn-small hidden">▶️ Generar Lote</button>
+            <button id="to-gallery-btn" class="btn btn-small hidden">🎞️ Ver galería</button>
+          </div>
+        </div>
+
+        <div id="batch-note" class="alert alert-warning hidden"></div>
+        <div id="batch-photos-note" class="alert alert-warning hidden"></div>
+        <input type="file" id="batch-photo-files" accept="image/*" multiple style="display: none;">
+
+        <div class="flex items-center justify-between mb-4">
+          <span id="progress-text" class="text-muted"></span>
+          <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="live-products" class="products-grid"></div>
+      </div>
+    </div>
+
+    <!-- Vista: Galería final -->
+    <div id="gallery-view" class="view">
+      <div class="section">
+        <h2 class="section-title">🎞️ Galería de Videos</h2>
+        <div id="gallery-summary" class="mb-4"></div>
+        <div id="gallery-failed"></div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+        <div class="mt-4 flex gap-2 flex-wrap">
+          <button id="back-to-start-btn" class="btn">← Nuevo lote</button>
+          <button id="to-progress-btn" class="btn btn-ghost">🔍 Ver detalle por pasos</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vista: Historial -->
+    <div id="history-view" class="view">
+      <div class="section">
+        <h2 class="section-title">📜 Historial de Generaciones</h2>
+        <div id="history-count" class="mb-4 text-muted"></div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================
+    // Estado
+    // La generación ocurre en el servidor. Esta página solo muestra el estado
+    // y se vuelve a conectar sola: refrescar o cerrar la pestaña no la detiene.
+    // =====================================================================
+    let currentBatch = null;   // lote mostrado (formato de GET /api/batch/:id)
+    let eventSource = null;
+    let selectedFile = null;   // CSV elegido
+    let selectedPhotos = [];   // imágenes elegidas junto con el CSV
+    let routeToken = 0;        // evita que una navegación vieja pise a una nueva
+
+    const $ = (id) => document.getElementById(id);
+
+    const views = {
+      config: $('config-view'),
+      upload: $('upload-view'),
+      progress: $('progress-view'),
+      gallery: $('gallery-view'),
+      history: $('history-view')
+    };
+
+    const STEPS = [
+      { id: 'analysis', name: 'Análisis', icon: '🔍' },
+      { id: 'copy', name: 'Copy', icon: '✍️' },
+      { id: 'voice', name: 'Voz', icon: '🎙️' },
+      { id: 'images', name: 'Imágenes', icon: '🖼️' },
+      { id: 'videoClip', name: 'Clip', icon: '🎬' },
+      { id: 'composition', name: 'Composición', icon: '✨' }
+    ];
+
+    // Estados de la tarea del clip que devuelve ModelArk
+    const STEP_DETAIL_ES = { queued: 'en cola', running: 'generando', succeeded: 'descargando' };
+
+    function showView(name) {
+      Object.values(views).forEach(v => v.classList.remove('active'));
+      views[name].classList.add('active');
+    }
+
+    // =====================================================================
+    // Utilidades
+    // =====================================================================
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      let data = null;
+      try { data = await res.json(); } catch (e) { /* sin cuerpo JSON */ }
+      if (!res.ok) {
+        // Un 404 sin JSON no viene de esta versión del servidor: suele ser una copia vieja aún abierta
+        const stale = res.status === 404 && data === null && url.startsWith('/api/');
+        const err = new Error((data && data.error) ||
+          (stale ? 'El servidor que responde es una versión anterior de la app: ciérralo y vuelve a arrancarlo.' : `Error ${res.status}`));
+        err.status = stale ? 0 : res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function formatFileSize(bytes) {
+      if (!bytes) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function formatDuration(ms) {
+      if (!ms) return '-';
+      const sec = Math.round(ms / 1000);
+      const min = Math.floor(sec / 60);
+      const s = sec % 60;
+      return min > 0 ? `${min}m ${s}s` : `${s}s`;
+    }
+
+    function formatDate(iso) {
+      return iso ? new Date(iso).toLocaleString('es-ES') : '-';
+    }
+
+    function renderStatusBadge(status) {
+      const map = {
+        pending: ['Pendiente', 'status-pending'],
+        ready: ['Sin iniciar', 'status-ready'],
+        running: ['Procesando', 'status-running'],
+        completed: ['Completado', 'status-completed'],
+        interrupted: ['Interrumpido', 'status-interrupted'],
+        error: ['Error', 'status-error']
+      };
+      const [text, cls] = map[status] || ['Pendiente', 'status-pending'];
+      return `<span class="status-badge ${cls}">${text}</span>`;
+    }
+
+    function renderStepStatus(step) {
+      const status = step.status || 'pending';
+      const detailText = STEP_DETAIL_ES[step.detail] || step.detail;
+      const detail = detailText ? `<span class="step-detail">${escapeHtml(detailText)}</span>` : '';
+      switch (status) {
+        case 'running': return `<span class="flex items-center">${detail}<span class="spinner" style="margin-left:0.5rem"></span></span>`;
+        case 'completed': return `<span class="status-badge status-completed">✓ Listo${step.ms ? ` (${formatDuration(step.ms)})` : ''}</span>`;
+        case 'error': return `<span class="status-badge status-error" title="${escapeHtml(step.error)}">✗ Error${detail ? ' ' + escapeHtml(step.detail) : ''}</span>`;
+        default: return `<span class="status-badge status-pending">Pendiente</span>`;
+      }
+    }
+
+    // =====================================================================
+    // Navegación (URLs: /, /config, /history, /batch/<id>)
+    // =====================================================================
+    async function navigateTo(path, replace = false) {
+      if (replace) history.replaceState({}, '', path);
+      else if (location.pathname !== path) history.pushState({}, '', path);
+      await handleRoute(location.pathname);
+    }
+
+    window.addEventListener('popstate', () => handleRoute(location.pathname));
+
+    async function handleRoute(path) {
+      const token = ++routeToken;
+      if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+
+      const batchMatch = path.match(/^\/batch\/([A-Za-z0-9_-]+)$/);
+      if (!batchMatch) closeStream();
+
+      if (path === '/history') {
+        showView('history');
+        await loadHistory();
+        return;
+      }
+
+      if (path === '/config') {
+        await showConfig();
+        return;
+      }
+
+      if (batchMatch) {
+        await openBatch(batchMatch[1], token);
+        return;
+      }
+
+      // Inicio
+      try {
+        const config = await api('/api/config');
+        if (token !== routeToken) return;
+        if (!config.hasApiKey) { await showConfig(); return; }
+      } catch (e) { /* se muestra el inicio igualmente */ }
+      showView('upload');
+      loadActiveBanner();
+    }
+
+    $('new-btn').addEventListener('click', () => navigateTo('/'));
+    // Clic en el título o en cualquier zona libre de la barra: página principal.
+    // Ctrl/Cmd+clic en el título sigue abriéndola en otra pestaña.
+    document.querySelector('header').addEventListener('click', (e) => {
+      // Los botones y los demás enlaces de la barra (p. ej. "Flujo") hacen lo suyo
+      if (e.target.closest('button, a:not(.home-link)')) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      navigateTo('/');
+    });
+    $('history-btn').addEventListener('click', () => navigateTo('/history'));
+    $('config-btn').addEventListener('click', () => navigateTo('/config'));
+    $('back-to-start-btn').addEventListener('click', () => navigateTo('/'));
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('[data-nav]');
+      if (link) { e.preventDefault(); navigateTo(link.getAttribute('data-nav')); }
+    });
+
+    // =====================================================================
+    // Configuración
+    // =====================================================================
+    async function showConfig() {
+      showView('config');
+      try {
+        const config = await api('/api/config');
+        $('base-url').value = config.baseUrl;
+        $('config-alert').innerHTML = config.hasApiKey
+          ? 'Ya hay una API Key configurada. Introduce una nueva solo si quieres reemplazarla.'
+          : '<strong>¡Bienvenido!</strong> Configura tu API Key de BytePlus ModelArk para empezar.';
+      } catch (e) { /* sin conexión */ }
+    }
+
+    $('save-config-btn').addEventListener('click', async () => {
+      const btn = $('save-config-btn');
+      const apiKey = $('api-key').value.trim();
+      const baseUrl = $('base-url').value.trim();
+      if (!apiKey) { alert('API Key requerida'); return; }
+
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+        await api('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey, baseUrl })
+        });
+        $('api-key').value = '';
+        navigateTo('/');
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Configuración';
+      }
+    });
+
+    // =====================================================================
+    // Inicio: aviso de lotes en curso
+    // =====================================================================
+    async function loadActiveBanner() {
+      const banner = $('active-banner');
+      try {
+        const data = await api('/api/batches');
+        const active = data.batches.filter(b => b.status === 'running' || b.status === 'interrupted');
+        banner.innerHTML = active.map(b => `
+          <div class="alert ${b.status === 'running' ? 'alert-warning' : 'alert-error'} flex items-center justify-between gap-4 flex-wrap">
+            <span>
+              ${b.status === 'running' ? '🔄 Generándose en el servidor' : '⏸️ Interrumpido'}:
+              lote <code>${escapeHtml(b.batchId)}</code> — ${b.completedVideos}/${b.totalProducts} videos
+            </span>
+            <a href="/batch/${encodeURIComponent(b.batchId)}" data-nav="/batch/${encodeURIComponent(b.batchId)}" class="btn btn-small">Ver progreso →</a>
+          </div>
+        `).join('');
+      } catch (e) {
+        banner.innerHTML = '';
+      }
+    }
+
+    // =====================================================================
+    // Subir CSV
+    // =====================================================================
+    const dropZone = $('drop-zone');
+    const csvFileInput = $('csv-file');
+
+    dropZone.addEventListener('click', () => csvFileInput.click());
+    csvFileInput.addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+    $('photo-files').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+    $('add-photos-upload-btn').addEventListener('click', () => $('photo-files').click());
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(name => {
+      dropZone.addEventListener(name, e => { e.preventDefault(); e.stopPropagation(); });
+    });
+    ['dragenter', 'dragover'].forEach(name => dropZone.addEventListener(name, () => dropZone.classList.add('dragging')));
+    ['dragleave', 'drop'].forEach(name => dropZone.addEventListener(name, () => dropZone.classList.remove('dragging')));
+    dropZone.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
+
+    // Formatos que acepta el servidor (y la API de imágenes)
+    const PHOTO_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i;
+    const isCsv = (f) => /\.csv$/i.test(f.name);
+    const isImage = (f) => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif|heic|svg)$/i.test(f.name);
+
+    /** Acepta el CSV y sus imágenes, juntos o por separado (se pueden añadir imágenes después). */
+    function handleFiles(fileList) {
+      const files = [...(fileList || [])];
+      if (files.length === 0) return;
+      const csv = files.find(isCsv);
+      const images = files.filter(f => !isCsv(f) && isImage(f));
+      const others = files.filter(f => !isCsv(f) && !isImage(f));
+
+      if (!csv && !selectedFile) {
+        alert(images.length
+          ? 'Incluye también el archivo CSV: selecciona el CSV y sus imágenes a la vez.'
+          : 'Por favor, selecciona un archivo CSV (.csv)');
+        return;
+      }
+      if (csv) selectedFile = csv;
+      for (const img of images) {
+        const i = selectedPhotos.findIndex(p => p.name === img.name);
+        if (i >= 0) selectedPhotos[i] = img; else selectedPhotos.push(img);
+      }
+      if (others.length) alert(`Se ignoraron ${others.length} archivo(s) que no son CSV ni imágenes: ${others.map(f => f.name).join(', ')}`);
+
+      $('file-name').textContent = selectedFile.name;
+      $('file-size').textContent = formatFileSize(selectedFile.size);
+      renderSelectedPhotos();
+      dropZone.classList.add('hidden');
+      $('file-preview-container').classList.remove('hidden');
+      $('upload-btn').disabled = false;
+    }
+
+    function renderSelectedPhotos() {
+      const box = $('file-photos');
+      if (selectedPhotos.length === 0) {
+        box.innerHTML = 'Sin imágenes. Si el CSV nombra archivos de imagen, pulsa "➕ Añadir imágenes" y selecciónalas.';
+        return;
+      }
+      const bad = selectedPhotos.filter(f => !PHOTO_EXT.test(f.name));
+      box.innerHTML = `🖼️ ${selectedPhotos.length} imagen(es) para emparejar con la columna foto/imagen` +
+        (bad.length ? ` · <span style="color:#fca5a5">${bad.length} en un formato no compatible (usa jpg, png, webp, gif o bmp)</span>` : '') +
+        `<div class="file-photos-list">${selectedPhotos.map(f =>
+          `<span class="${PHOTO_EXT.test(f.name) ? '' : 'bad'}" title="${escapeHtml(formatFileSize(f.size))}">${escapeHtml(f.name)}</span>`).join('')}</div>`;
+    }
+
+    function resetUpload() {
+      selectedFile = null;
+      selectedPhotos = [];
+      csvFileInput.value = '';
+      $('file-preview-container').classList.add('hidden');
+      dropZone.classList.remove('hidden');
+      $('upload-btn').disabled = true;
+    }
+
+    $('remove-file-btn').addEventListener('click', resetUpload);
+
+    $('upload-btn').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const btn = $('upload-btn');
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Subiendo...';
+        const formData = new FormData();
+        formData.append('csv', selectedFile);
+        for (const photo of selectedPhotos) formData.append('fotos', photo);
+        const data = await api('/api/upload', { method: 'POST', body: formData });
+        resetUpload();
+        // El lote ya existe en el servidor: su URL sobrevive a un refresco
+        navigateTo(`/batch/${data.batchId}`);
+      } catch (e) {
+        alert('Error: ' + e.message);
+        btn.disabled = false;
+      } finally {
+        btn.textContent = '📤 Subir y Ver Productos';
+      }
+    });
+
+    // =====================================================================
+    // Lote: progreso en vivo
+    // =====================================================================
+    async function openBatch(batchId, token) {
+      let batch;
+      try {
+        batch = await api(`/api/batch/${encodeURIComponent(batchId)}`);
+      } catch (e) {
+        if (token !== routeToken) return;
+        closeStream();
+        showView('history');
+        await loadHistory();
+        $('history-count').innerHTML = `<div class="alert alert-error">${e.status === 404 ? 'Ese lote no existe.' : 'Error: ' + escapeHtml(e.message)}</div>`;
+        return;
+      }
+      if (token !== routeToken) return;
+
+      currentBatch = batch;
+      // "Flujo" abre el diagrama de este lote; la vista de flujo también recuerda el último abierto
+      $('flow-link').href = `/flow/?batch=${encodeURIComponent(batchId)}`;
+      try { localStorage.setItem('currentBatchId', batchId); } catch (e) { /* modo privado */ }
+      if (batch.status === 'completed') {
+        closeStream();
+        showGallery();
+      } else {
+        showView('progress');
+        renderBatch();
+        openStream(batchId);
+      }
+    }
+
+    function openStream(batchId) {
+      if (eventSource && eventSource.batchId === batchId) return;
+      closeStream();
+
+      const es = new EventSource(`/api/batch/${encodeURIComponent(batchId)}/events`);
+      es.batchId = batchId;
+      eventSource = es;
+
+      es.onopen = () => setConnection(true);
+      // EventSource reintenta solo (p. ej. si el servidor se reinicia); aquí solo se avisa
+      es.onerror = () => setConnection(es.readyState === EventSource.CLOSED ? null : false);
+
+      es.addEventListener('state', (e) => {
+        currentBatch = JSON.parse(e.data);
+        renderBatch();
+      });
+
+      es.addEventListener('product_update', (e) => {
+        if (!currentBatch) return;
+        const product = JSON.parse(e.data);
+        currentBatch.products[product.index] = product;
+        renderBatch();
+        // La galería también se llena en vivo, a medida que termina cada video
+        if (views.gallery.classList.contains('active')) showGallery();
+      });
+
+      es.addEventListener('batch_update', (e) => {
+        if (!currentBatch) return;
+        Object.assign(currentBatch, JSON.parse(e.data));
+        renderBatchHeader();
+      });
+
+      es.addEventListener('batch_complete', (e) => {
+        currentBatch = JSON.parse(e.data);
+        closeStream();
+        if (location.pathname !== `/batch/${batchId}`) return;
+        // Si estás viendo un video en una tarjeta, no te cambio de pantalla
+        if (views.progress.classList.contains('active') && isWatchingVideo(views.progress)) renderBatch();
+        else showGallery();
+      });
+    }
+
+    function closeStream() {
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+      setConnection(undefined);
+    }
+
+    function setConnection(state) {
+      const el = $('connection');
+      if (state === true) { el.textContent = '● En vivo'; el.className = 'connection'; }
+      else if (state === false) { el.textContent = '● Reconectando… (la generación sigue en el servidor)'; el.className = 'connection offline'; }
+      else if (state === null) { el.textContent = '● Sin conexión con el servidor'; el.className = 'connection offline'; }
+      else { el.textContent = ''; el.className = 'connection'; }
+    }
+
+    function renderBatchHeader() {
+      const b = currentBatch;
+      if (!b) return;
+      const done = b.products.filter(p => p.status === 'completed' || p.status === 'error').length;
+      const running = b.products.filter(p => p.status === 'running').length;
+      const total = b.products.length || 1;
+
+      $('batch-title').innerHTML = `🔄 Lote <code>${escapeHtml(b.batchId)}</code>`;
+      $('batch-status').innerHTML = renderStatusBadge(b.status);
+      $('progress-text').textContent = `${b.completedProducts || 0}/${b.products.length} videos listos` +
+        (b.failedProducts ? `, ${b.failedProducts} con error` : '') +
+        (running ? ` (${running} en proceso)` : '');
+      $('progress-fill').style.width = `${(done / total) * 100}%`;
+
+      const startBtn = $('start-batch-btn');
+      const note = $('batch-note');
+      const canStart = b.status !== 'running' && b.products.some(p => p.status !== 'completed');
+      startBtn.classList.toggle('hidden', !canStart);
+      startBtn.disabled = false;
+      startBtn.textContent = b.status === 'ready' ? '▶️ Generar Lote'
+        : b.status === 'interrupted' ? '▶️ Reanudar' : '🔁 Reintentar fallidos';
+
+      if (b.status === 'interrupted') {
+        note.textContent = 'Este lote se interrumpió (el servidor se detuvo). Al reanudar se reutiliza todo lo ya generado.';
+        note.classList.remove('hidden');
+      } else if (b.status === 'ready') {
+        note.textContent = 'Revisa los productos y pulsa "Generar Lote". Puedes cerrar o refrescar la página: la generación sigue en el servidor.';
+        note.classList.remove('hidden');
+      } else {
+        note.classList.add('hidden');
+      }
+
+      $('to-gallery-btn').classList.toggle('hidden', !(b.completedProducts > 0 && b.status !== 'ready'));
+
+      // Imágenes que el CSV nombra pero que no se subieron: se pueden añadir antes de generar
+      const photosNote = $('batch-photos-note');
+      const missing = b.products.filter(p => p.photoMissing);
+      if (missing.length && b.status !== 'running') {
+        const names = missing.slice(0, 6).map(p => `<code>${escapeHtml(p.fotoOriginal)}</code>`).join(', ');
+        photosNote.innerHTML = `⚠️ ${missing.length} producto(s) sin su imagen: ${names}${missing.length > 6 ? '…' : ''}. ` +
+          `No está en la carpeta del proyecto ni en Escritorio, Descargas o Imágenes. ` +
+          `Sin ella el video se genera solo a partir del texto. ` +
+          `<button id="batch-add-photos-btn" class="btn btn-small" style="margin-left:0.5rem">➕ Añadir imágenes</button>`;
+        photosNote.classList.remove('hidden');
+      } else {
+        photosNote.classList.add('hidden');
+      }
+    }
+
+    // Añadir a un lote ya subido las imágenes que faltaban (se emparejan por nombre de archivo)
+    $('batch-photos-note').addEventListener('click', (e) => {
+      if (e.target.id === 'batch-add-photos-btn') $('batch-photo-files').click();
+    });
+    $('batch-photo-files').addEventListener('change', async (e) => {
+      const files = [...e.target.files];
+      e.target.value = '';
+      if (!files.length || !currentBatch) return;
+      const btn = $('batch-add-photos-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Subiendo…'; }
+      try {
+        const formData = new FormData();
+        for (const f of files) formData.append('fotos', f);
+        const r = await api(`/api/batch/${encodeURIComponent(currentBatch.batchId)}/photos`, { method: 'POST', body: formData });
+        currentBatch = r.batch;
+        renderBatch();
+        if (r.unused.length) {
+          alert(`Se añadieron ${r.attached} imagen(es). Estas no coinciden con ningún nombre del CSV: ${r.unused.join(', ')}`);
+        }
+      } catch (err) {
+        alert('No se pudieron añadir las imágenes: ' + err.message);
+        renderBatchHeader();
+      }
+    });
+
+    function renderBatch() {
+      renderBatchHeader();
+      const b = currentBatch;
+      if (!b) return;
+
+      patchList($('live-products'), b.products.map(p => {
+        const stepsHtml = STEPS.map(step => {
+          const data = (p.steps && p.steps[step.id]) || {};
+          const errorLine = data.status === 'error' && data.error
+            ? `<div class="step-error" title="${escapeHtml(data.error)}">${escapeHtml(data.error.length > 180 ? data.error.slice(0, 180) + '…' : data.error)}</div>`
+            : '';
+          return `
+            <div class="step-item">
+              <div class="step-info"><span>${step.icon}</span><span>${step.name}</span></div>
+              ${renderStepStatus(data)}
+            </div>${errorLine}`;
+        }).join('');
+
+        // ===== PREVISUALIZADOR DE IMAGEN =====
+        // Determinar qué imagen mostrar (si existe alguna)
+        const hasSceneUrls = p.assets?.sceneUrls && p.assets.sceneUrls.length > 0;
+        
+        // El backend envía fotoPreviewUrl que ya es la prioridad correcta:
+        // - Si es URL HTTP -> la original
+        // - Si es ruta local -> assetUrl
+        // - Si no -> null
+        const fotoPreviewUrl = p.fotoPreviewUrl;
+        
+        // Prioridad: escena generada > foto de producto
+        let previewImageUrl = null;
+        let previewLabel = null;
+        
+        if (hasSceneUrls) {
+          previewImageUrl = p.assets.sceneUrls[0];
+          previewLabel = 'Escena 1';
+        } else if (fotoPreviewUrl) {
+          previewImageUrl = fotoPreviewUrl;
+          previewLabel = 'Foto del producto';
+        }
+
+        let imagePreviewHtml = '';
+
+        if (previewImageUrl) {
+          // Mostrar la imagen si existe
+          imagePreviewHtml = `
+            <div class="product-image-preview">
+              <img src="${escapeHtml(previewImageUrl)}" alt="${escapeHtml(p.nombre)}" loading="lazy" 
+                onerror="this.parentElement.innerHTML='<div class=\'product-image-placeholder\'><span class=\'placeholder-icon\'>📷</span><span class=\'placeholder-text\'>No se pudo cargar la imagen</span></div>'">
+              ${previewLabel ? `<span class="product-image-badge">${escapeHtml(previewLabel)}</span>` : ''}
+            </div>`;
+        } else if (p.photoError) {
+          // La columna foto/imagen nombra un archivo que no llegó o no es una imagen válida
+          imagePreviewHtml = `
+            <div class="product-image-preview">
+              <div class="product-image-placeholder warning">
+                <span class="placeholder-icon">⚠️</span>
+                <span class="placeholder-text">${escapeHtml(p.photoError)}</span>
+              </div>
+            </div>`;
+        } else if (p.foto && b.status === 'ready') {
+          // En estado ready y tiene foto pero es ruta local
+          imagePreviewHtml = `
+            <div class="product-image-preview">
+              <div class="product-image-placeholder">
+                <span class="placeholder-icon">📷</span>
+                <span class="placeholder-text">Foto del producto lista</span>
+              </div>
+            </div>`;
+        } else if (b.status === 'ready') {
+          // En estado ready sin foto: placeholder visual
+          imagePreviewHtml = `
+            <div class="product-image-preview">
+              <div class="product-image-placeholder">
+                <span class="placeholder-icon">📦</span>
+                <span class="placeholder-text">${escapeHtml(p.caracteristicas?.substring(0, 50) || 'Producto sin previsualización')}</span>
+              </div>
+            </div>`;
+        }
+
+        const header = `
+            <div class="product-header">
+              <div class="flex items-center justify-between gap-2">
+                <h3>${escapeHtml(p.nombre)}</h3>
+                ${renderStatusBadge(p.status)}
+              </div>
+              <p class="text-sm text-muted">#${p.index + 1}${p.precio ? ' · ' + escapeHtml(p.precio) : ''}${p.foto ? (p.photoError ? ' · ⚠️ sin imagen' : ' · 📷 con foto') : ''}</p>
+            </div>`;
+
+        // Video terminado: la tarjeta pasa a mostrarlo, con los pasos plegados debajo
+        if (p.videoReady) {
+          return {
+            key: String(p.index),
+            html: `
+            <div class="product-card done">
+              ${header}
+              <div class="card-video">
+                <video controls playsinline preload="${p.posterUrl ? 'none' : 'metadata'}" ${p.posterUrl ? `poster="${escapeHtml(p.posterUrl)}"` : ''} src="${escapeHtml(p.previewUrl)}"></video>
+              </div>
+              ${p.guion ? `<p class="card-guion">🎙️ ${escapeHtml(p.guion)}</p>` : ''}
+              <div class="product-footer">
+                <a class="btn btn-success btn-small" href="${escapeHtml(p.downloadUrl)}" download>⬇️ Descargar</a>
+                <a class="btn btn-small btn-ghost" href="${escapeHtml(p.previewUrl)}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a>
+              </div>
+              <details class="steps-details">
+                <summary>Ver pasos</summary>
+                <div class="steps-list">${stepsHtml}</div>
+              </details>
+            </div>`
+          };
+        }
+
+        // Si el lote está READY (sin iniciar) → mostrar cards visuales con previsualizador
+        if (b.status === 'ready') {
+          return {
+            key: String(p.index),
+            html: `
+          <div class="product-card" style="transition: all 0.3s ease; cursor: pointer;">
+            ${imagePreviewHtml}
+            ${header}
+            <div class="steps-list">
+              <div class="step-item">
+                <div class="step-info"><span>📋</span><span>Listo para generar</span></div>
+                <span class="status-badge status-pending">Pendiente</span>
+              </div>
+            </div>
+          </div>`
+          };
+        }
+
+        return {
+          key: String(p.index),
+          html: `
+          <div class="product-card ${p.status === 'running' ? 'running' : ''}">
+            ${imagePreviewHtml}
+            ${header}
+            <div class="steps-list">${stepsHtml}</div>
+            ${p.error ? `<div class="step-error" style="padding: 0 1rem 1rem;">${escapeHtml(p.error)}</div>` : ''}
+          </div>`
+        };
+      }));
+    }
+
+    /**
+     * Actualiza una lista de tarjetas reemplazando solo las que cambiaron. Así, cuando avanza
+     * otro producto, el video que estás viendo no se reinicia.
+     * entries: [{ key, html }] en el orden en que deben quedar.
+     */
+    function patchList(container, entries) {
+      [...container.children].forEach(el => { if (!el.dataset.key) el.remove(); });
+      const existing = new Map([...container.children].map(el => [el.dataset.key, el]));
+      let prev = null;
+      for (const { key, html } of entries) {
+        let el = existing.get(key);
+        if (!el || el._html !== html) {
+          const tpl = document.createElement('template');
+          tpl.innerHTML = html.trim();
+          const fresh = tpl.content.firstElementChild;
+          fresh.dataset.key = key;
+          fresh._html = html;
+          if (el) el.replaceWith(fresh);
+          el = fresh;
+        }
+        existing.delete(key);
+        const expected = prev ? prev.nextElementSibling : container.firstElementChild;
+        if (el !== expected) container.insertBefore(el, expected);
+        prev = el;
+      }
+      existing.forEach(el => el.remove());
+    }
+
+    function isWatchingVideo(view) {
+      return [...view.querySelectorAll('video')].some(v => !v.paused && !v.ended);
+    }
+
+    $('start-batch-btn').addEventListener('click', async () => {
+      if (!currentBatch) return;
+      const btn = $('start-batch-btn');
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Iniciando...';
+        await api(`/api/batch/${encodeURIComponent(currentBatch.batchId)}/start`, { method: 'POST' });
+        // Ir (o volver) a la vista de progreso; el stream trae el estado real
+        const path = `/batch/${currentBatch.batchId}`;
+        if (location.pathname !== path) history.pushState({}, '', path);
+        showView('progress');
+        currentBatch.status = 'running';
+        renderBatch();
+        openStream(currentBatch.batchId);
+      } catch (e) {
+        alert('Error: ' + e.message);
+        renderBatchHeader();
+      }
+    });
+
+    $('to-gallery-btn').addEventListener('click', () => showGallery());
+    $('to-progress-btn').addEventListener('click', () => {
+      if (!currentBatch) return;
+      showView('progress');
+      renderBatch();
+    });
+
+    // =====================================================================
+    // Galería
+    // =====================================================================
+    function showGallery() {
+      const b = currentBatch;
+      showView('gallery');
+      if (!b) return;
+
+      const totalTime = b.startTime && b.endTime ? new Date(b.endTime) - new Date(b.startTime) : 0;
+      $('gallery-summary').innerHTML = `
+        <div class="flex items-center gap-4 flex-wrap">
+          <div><strong>Lote:</strong> <code>${escapeHtml(b.batchId)}</code></div>
+          <div><strong>Estado:</strong> ${renderStatusBadge(b.status)}</div>
+          <div><strong>Videos:</strong> ${b.completedProducts} / ${b.totalProducts}</div>
+          ${b.totalCalls ? `<div><strong>Llamadas API:</strong> ${b.totalCalls}</div>` : ''}
+          ${totalTime ? `<div><strong>Tiempo total:</strong> ${formatDuration(totalTime)}</div>` : ''}
+        </div>`;
+
+      const failed = b.products.filter(p => !p.videoReady);
+      $('gallery-failed').innerHTML = failed.length && b.status !== 'running' ? `
+        <div class="alert alert-error flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <strong>${failed.length} producto(s) sin video:</strong>
+            <ul style="margin: 0.5rem 0 0 1.25rem;">
+              ${failed.map(p => `<li>${escapeHtml(p.nombre)}${p.error ? ' — ' + escapeHtml(p.error) : ''}</li>`).join('')}
+            </ul>
+          </div>
+          <button class="btn btn-small" id="retry-failed-btn">🔁 Reintentar fallidos</button>
+        </div>` : '';
+
+      const retryBtn = $('retry-failed-btn');
+      if (retryBtn) retryBtn.addEventListener('click', () => $('start-batch-btn').click());
+
+      const ready = b.products.filter(p => p.videoReady);
+      const grid = $('gallery-grid');
+      if (ready.length === 0) {
+        grid.innerHTML = b.status === 'running'
+          ? '<div class="alert alert-warning">Generando… los videos aparecen aquí a medida que terminan.</div>'
+          : '<div class="alert alert-warning">No se generaron videos en este lote.</div>';
+        return;
+      }
+      patchList(grid, ready.map(p => ({
+        key: String(p.index),
+        html: `
+          <div class="video-card">
+            <div class="video-preview">
+              <video controls playsinline preload="${p.posterUrl ? 'none' : 'metadata'}" ${p.posterUrl ? `poster="${escapeHtml(p.posterUrl)}"` : ''} src="${escapeHtml(p.previewUrl)}"></video>
+            </div>
+            <div class="video-info">
+              <h4>${escapeHtml(p.nombre)}</h4>
+              ${p.guion ? `<p class="text-sm text-muted">${escapeHtml(p.guion)}</p>` : ''}
+              <a href="${escapeHtml(p.downloadUrl)}" class="btn btn-small" style="margin-top: 0.5rem;" download>⬇️ Descargar</a>
+            </div>
+          </div>`
+      })));
+    }
+
+    // =====================================================================
+    // Historial
+    // =====================================================================
+    async function loadHistory() {
+      const list = $('history-list');
+      try {
+        const data = await api('/api/batches');
+        $('history-count').textContent = `Total: ${data.total} lote(s)`;
+
+        if (data.batches.length === 0) {
+          list.innerHTML = '<div class="alert alert-warning">No hay lotes generados aún.</div>';
+          return;
+        }
+
+        list.innerHTML = data.batches.map(b => {
+          const url = `/batch/${encodeURIComponent(b.batchId)}`;
+          const label = b.status === 'completed' ? '🎞️ Ver resultados'
+            : b.status === 'running' ? '🔄 Ver progreso'
+            : b.status === 'interrupted' ? '▶️ Ver y reanudar' : '▶️ Abrir';
+          return `
+            <div class="history-item">
+              <div class="history-item-header">
+                <div>
+                  <h3 style="font-size: 1.1rem; margin-bottom: 0.25rem;">📦 Lote: <code>${escapeHtml(b.batchId)}</code></h3>
+                  <p class="text-sm text-muted">Creado: ${escapeHtml(formatDate(b.createdAt))}</p>
+                </div>
+                ${renderStatusBadge(b.status)}
+              </div>
+              <div class="history-item-info">
+                <span>📊 ${b.completedVideos} / ${b.totalProducts} videos</span>
+                ${b.failedProducts ? `<span>⚠️ ${b.failedProducts} con error</span>` : ''}
+                ${b.totalCalls ? `<span>🔗 ${b.totalCalls} llamadas API</span>` : ''}
+                ${b.totalMs ? `<span>⏱️ ${formatDuration(b.totalMs)} en API</span>` : ''}
+              </div>
+              <div class="history-item-actions">
+                <a class="btn btn-success" href="${url}" data-nav="${url}">${label}</a>
+                <button class="btn btn-danger" data-delete-batch="${escapeHtml(b.batchId)}" data-videos="${b.completedVideos || 0}"
+                  ${b.status === 'running' ? 'disabled title="Se está generando: espera a que termine para borrarlo"' : 'title="Borrar el lote y todos sus archivos"'}>🗑️ Borrar</button>
+              </div>
+            </div>`;
+        }).join('');
+      } catch (e) {
+        list.innerHTML = `<div class="alert alert-error">Error al cargar el historial: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    $('history-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-delete-batch]');
+      if (!btn || btn.disabled) return;
+      const id = btn.dataset.deleteBatch;
+      const videos = Number(btn.dataset.videos) || 0;
+      const ok = confirm(`¿Borrar el lote ${id}?\n\n` +
+        (videos ? `Se eliminarán sus ${videos} video(s) y ` : 'Se eliminarán ') +
+        'todos sus archivos (imágenes, voz, clips). No se puede deshacer.');
+      if (!ok) return;
+      btn.disabled = true;
+      btn.textContent = 'Borrando…';
+      try {
+        await api(`/api/batch/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        try { if (localStorage.getItem('currentBatchId') === id) localStorage.removeItem('currentBatchId'); } catch (err) { /* modo privado */ }
+        await loadHistory();
+      } catch (err) {
+        alert('No se pudo borrar: ' + err.message);
+        btn.disabled = false;
+        btn.textContent = '🗑️ Borrar';
+      }
+    });
+
+    // =====================================================================
+    // Arranque
+    // =====================================================================
+    handleRoute(location.pathname);
+  </script>
+</body>
+</html>

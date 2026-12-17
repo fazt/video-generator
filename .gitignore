@@ -1,0 +1,16 @@
+# Dependencias
+node_modules/
+
+# Configuración local con la API Key
+.env
+.env.*
+!.env.example
+
+# Lotes generados (videos, imágenes, audio, estado)
+output/
+uploads/
+
+# Varios
+*.log
+.DS_Store
+Thumbs.db
