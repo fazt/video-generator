@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ReactFlow, { Background, Controls, useEdgesState, useNodesState } from 'reactflow';
+import ReactFlow, { Controls, useEdgesState, useNodesState } from 'reactflow';
 import 'reactflow/dist/style.css';
 
 import CustomNode from './components/CustomNode';
@@ -79,7 +79,6 @@ export default function App() {
               onNodeClick={onNodeClick} onPaneClick={onPaneClick} onInit={setFlow} nodeTypes={nodeTypes}
               nodesDraggable={false} nodesConnectable={false} minZoom={0.2} attributionPosition="bottom-left"
             >
-              <Background color="#2a2a2a" gap={48} size={1} variant="lines" />
               <Controls showInteractive={false} />
             </ReactFlow>
           </div>

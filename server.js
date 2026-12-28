@@ -210,7 +210,8 @@ app.get('/api/batches', (req, res) => {
 app.get('/api/config', (req, res) => {
   res.json({
     hasApiKey: !!process.env.ARK_API_KEY,
-    baseUrl: process.env.ARK_BASE_URL || DEFAULT_BASE_URL
+    baseUrl: process.env.ARK_BASE_URL || DEFAULT_BASE_URL,
+    budget: manager.budget.toPublic()
   });
 });
 

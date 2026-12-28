@@ -8,11 +8,11 @@ const LABELS = { puntos_fuertes: 'Puntos fuertes', beneficios: 'Beneficios', pub
 function CsvTable({ products, selectedIndex, onSelect }) {
   return (
     <table className="tabla">
-      <thead><tr><th>Foto</th><th>Nombre</th><th>Características</th><th>Precio</th></tr></thead>
+      <thead><tr><th>Imagen</th><th>Nombre</th><th>Características</th><th>Precio</th></tr></thead>
       <tbody>
         {products.map((p, i) => (
           <tr key={i} className={i === selectedIndex ? 'elegida' : ''} onClick={() => onSelect(i)}>
-            <td>{p.fotoPreviewUrl ? <img src={p.fotoPreviewUrl} alt="" /> : <span className="gris">{p.photoMissing ? 'falta' : 'sin foto'}</span>}</td>
+            <td>{p.fotoPreviewUrl ? <img src={p.fotoPreviewUrl} alt="" /> : <span className="gris">{p.photoMissing ? 'falta' : 'sin imagen'}</span>}</td>
             <td><strong>{p.nombre}</strong></td>
             <td>{p.caracteristicas}</td>
             <td className="mono">{p.precio}</td>

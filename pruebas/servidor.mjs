@@ -6,13 +6,13 @@ import { TEST_KEY } from './ark-simulado.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export async function startApp({ baseUrl, port, outputDir }) {
+export async function startApp({ baseUrl, port, outputDir, maxSpend = 100 }) {
   if (new URL(baseUrl).hostname !== '127.0.0.1') throw new Error('Las pruebas solo pueden hablar con el simulador local');
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ARK_|KEY|TOKEN|SECRET/i.test(k)));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     windowsHide: true,
-    env: { ...env, ARK_API_KEY: TEST_KEY, ARK_BASE_URL: baseUrl, PORT: String(port), HOST: '127.0.0.1', OUTPUT_DIR: outputDir, PHOTOS_DIR: '' }
+    env: { ...env, ARK_API_KEY: TEST_KEY, ARK_BASE_URL: baseUrl, PORT: String(port), HOST: '127.0.0.1', OUTPUT_DIR: outputDir, PHOTOS_DIR: '', MAX_SPEND_USD: String(maxSpend) }
   });
   let log = '';
   child.stdout.on('data', (d) => { log += d; });

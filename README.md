@@ -32,6 +32,7 @@ Abre http://localhost:3000. La API Key se puede configurar desde la web (Configu
 | `PORT` | Puerto (3000) |
 | `HOST` | Por defecto `127.0.0.1` (solo este equipo). `0.0.0.0` para abrirla a la red local: la app no tiene login y gasta saldo |
 | `ARK_TTS_SPEAKER` | (Opcional) speaker ID para usar la misma voz en todos los videos |
+| `MAX_SPEND_USD` | Tope de gasto de toda la app en USD, a precio de lista (3) |
 | `MAX_PARALLEL` | (Opcional) productos en paralelo por lote (2) |
 
 > Con `npm run dev` (`node --watch`) el servidor se reinicia al guardar un archivo: los lotes en curso se reanudan solos al volver a arrancar.
@@ -45,11 +46,11 @@ Abre http://localhost:3000. La API Key se puede configurar desde la web (Configu
 | `nombre` | Nombre del producto |
 | `características` | Descripción / características |
 | `precio` | Precio (opcional) |
-| `foto` (o `imagen`) | (Opcional) URL `http(s)://`, o nombre de un archivo de imagen (jpg, png, webp, gif o bmp) |
+| `imagen` (o `foto`) | (Opcional) URL `http(s)://`, o nombre de un archivo de imagen (jpg, png, webp, gif o bmp) |
 
 Se acepta `,` o `;` como separador (el CSV de Excel en español usa `;`), UTF-8 o Windows-1252, y comillas sueltas como las pulgadas (`1.4"`). Si una descripción lleva comas sin comillas, las celdas sobrantes se vuelven a unir para que precio y foto no se desplacen.
 
-**Imágenes locales:** si la columna `foto` tiene nombres de archivo (`raspberry.jpg`), el servidor las busca en la carpeta del proyecto, en `fotos/`, en Escritorio, Descargas e Imágenes del usuario y en las carpetas de `PHOTOS_DIR` (`.env`). También se pueden seleccionar o arrastrar **junto con el CSV**. Se copian al lote, así que ya se ven antes de generar. Si alguna no aparece, el lote lo avisa y se puede añadir después con «Añadir fotos». También vale una ruta relativa a la carpeta del proyecto o una ruta absoluta.
+**Imágenes locales:** si la columna `foto` tiene nombres de archivo (`raspberry.jpg`), el servidor las busca en la carpeta del proyecto, en `fotos/`, en Escritorio, Descargas e Imágenes del usuario y en las carpetas de `PHOTOS_DIR` (`.env`). También se pueden seleccionar o arrastrar **junto con el CSV**. Se copian al lote, así que ya se ven antes de generar. Si alguna no aparece, el lote lo avisa y se puede añadir después con «Añadir imágenes». También vale una ruta relativa a la carpeta del proyecto o una ruta absoluta.
 
 Los lotes se pueden borrar desde el Historial, salvo mientras se están generando.
 
@@ -76,7 +77,18 @@ Si falla un paso intermedio, el video se compone igual con lo que haya (texto ge
 
 ---
 
-Un producto sin errores usa **7 llamadas**: análisis, texto, voz, 3 imágenes y clip.
+Un producto sin errores usa **7 llamadas**: análisis, texto, voz, 3 imágenes y clip. Si una llamada falla por un error pasajero (429, 5xx o red caída) se reintenta **una sola vez**.
+
+### Tope de gasto
+
+Antes de cada llamada la app calcula lo que cuesta a precio de lista (sin descontar los recursos de prueba de la cuenta) y comprueba que quepa en `MAX_SPEND_USD`. El acumulado suma todos los lotes y las correcciones y se guarda en `output/gasto.json`, así que sigue contando al reiniciar la app.
+
+- No se empieza un video que no se pueda terminar con lo que queda.
+- Al llegar al tope el lote queda **detenido** y la página lo avisa. No sigue solo: hay que subir `MAX_SPEND_USD`, reiniciar la app y pulsar «Reanudar», que solo genera lo que falta.
+- Una corrección que no cabe no llama a la API.
+- Si `gasto.json` no se puede leer, no se hacen más llamadas.
+
+Los precios están en `services/budget.js` (factura de diciembre de 2026); revísalos si cambian. Es una estimación: el cobro real es el de tu factura.
 
 ---
 
@@ -94,11 +106,11 @@ Cuando un video termina queda **Por revisar**. Desde el lote (botón «Revisar»
 
 Si se cambia el guion, hay que regenerar la voz antes de aprobar. Cualquier cambio posterior retira la aprobación. Las versiones anteriores se guardan en `product_N/versiones`, y si una corrección falla se queda la que había.
 
-`output/<lote>/llamadas.jsonl` anota cada llamada con su modelo, su producto y su duración; las de la revisión llevan `"motivo": "revisión"` y el comentario.
+`output/<lote>/llamadas.jsonl` anota cada llamada con su modelo, su producto, su duración y su costo a precio de lista (`usd_lista`); las de la revisión llevan `"motivo": "revisión"` y el comentario.
 
 ## Pruebas
 
-`npm test` recorre todo contra un simulador local (`pruebas/ark-simulado.mjs`), sin llamar a ModelArk. `demo/` trae un CSV de 5 productos con precios de ejemplo y una foto.
+`npm test` recorre todo contra un simulador local (`pruebas/ark-simulado.mjs`), sin llamar a ModelArk. `demo/` trae un CSV de 5 productos con precios de ejemplo y la imagen de referencia de la taza, generada con Seedream 5.5 (no es una foto real).
 
 ---
 
@@ -110,6 +122,7 @@ video-generator/
 ├── services/
 │   ├── batchManager.js       # Cola de lotes, persistencia, reanudación, SSE
 │   ├── arkService.js         # Llamadas a ModelArk
+│   ├── budget.js             # Precios de lista y tope de gasto
 │   ├── review.js             # Revisión: editar, regenerar, comparar, aprobar y exportar
 │   └── videoComposer.js      # Composición con ffmpeg (una sola pasada)
 ├── utils/
@@ -119,6 +132,7 @@ video-generator/
 ├── public/flow/              # Vista de flujo ya compilada
 ├── flow-ui/                  # Código React (Vite) de la vista de flujo
 ├── .env.example              # Variables de entorno de ejemplo
+├── output/gasto.json         # Gasto acumulado a precio de lista
 └── output/<loteId>/          # Se crea al generar; no está en el repositorio
     ├── estado.json           # Estado completo del lote (se guarda tras cada paso)
     ├── resumen.json          # Resumen del lote

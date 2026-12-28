@@ -117,10 +117,10 @@ function pintaZona() {
   $('subir').disabled = !csv;
   pinta($('zona'), csv
     ? `<span class="elegido">${esc(csv.name)}</span>
-       <strong>${fotos.length ? `y ${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}` : 'Listo para subir'}</strong>
+       <strong>${fotos.length ? `y ${fotos.length} ${fotos.length === 1 ? 'imagen' : 'imágenes'}` : 'Listo para subir'}</strong>
        <div class="fotos">${fotos.map((f) => `<span>${esc(f.name)}</span>`).join('')}</div>
-       <span class="gris">Haz clic para cambiar el archivo o añadir fotos</span>`
-    : `<strong>Arrastra aquí tu CSV<br>y sus fotos</strong><span class="gris">o haz clic para elegir los archivos</span>`);
+       <span class="gris">Haz clic para cambiar el archivo o añadir imágenes</span>`
+    : `<strong>Arrastra aquí tu CSV<br>y sus imágenes</strong><span class="gris">o haz clic para elegir los archivos</span>`);
 }
 
 function recibe(lista) {
@@ -157,9 +157,9 @@ $('subir').addEventListener('click', async () => {
 
 async function enCurso() {
   const { batches = [] } = await api('/api/batches').catch(() => ({}));
-  pinta($('en-curso'), batches.filter((b) => ['running', 'interrupted'].includes(b.status)).map((b) => `
+  pinta($('en-curso'), batches.filter((b) => ['running', 'interrupted', 'stopped'].includes(b.status)).map((b) => `
     <div class="aviso amarillo fila entre" style="margin-bottom:20px">
-      <span>El lote <code>${esc(b.batchId)}</code> ${b.status === 'running' ? 'se está generando' : 'quedó a medias'}: ${b.completedVideos} de ${b.totalProducts} videos</span>
+      <span>El lote <code>${esc(b.batchId)}</code> ${{ running: 'se está generando', stopped: 'se detuvo por el tope de gasto' }[b.status] || 'quedó a medias'}: ${b.completedVideos} de ${b.totalProducts} videos</span>
       <a class="boton" href="/batch/${esc(b.batchId)}" data-ir="/batch/${esc(b.batchId)}">Abrir</a>
     </div>`).join(''));
 }
@@ -198,9 +198,8 @@ function conecta(id) {
   const recibeLote = (e) => { lote = JSON.parse(e.data); pintaTodo(); };
   stream.addEventListener('state', recibeLote);
   stream.addEventListener('batch_complete', (e) => {
-    const estaba = lote?.status;
     lote = JSON.parse(e.data);
-    if (estaba === 'running') vista = 'videos';
+    vista = 'videos';
     pintaTodo();
   });
   stream.addEventListener('batch_update', (e) => { if (lote) { Object.assign(lote, JSON.parse(e.data)); pintaTodo(); } });
@@ -216,6 +215,8 @@ function pintaTodo() {
   if (!lote) return;
   if (rev) pintaRevision(); else pintaLote();
 }
+
+const dolares = (n) => n.toFixed(2).replace('.', ',');
 
 function estadoDe(p) {
   if (p.status === 'running') return ['curso', 'Generando'];
@@ -233,10 +234,10 @@ function pintaLote() {
   const faltan = ps.length - listos;
   const corre = lote.status === 'running';
 
-  pinta($('lote-titulo'), lote.status === 'ready' ? `${ps.length} productos leídos` : corre ? 'Generando el lote' : 'Videos del lote');
+  pinta($('lote-titulo'), lote.status === 'ready' ? `${ps.length} productos leídos` : corre ? 'Generando el lote' : lote.status === 'stopped' ? 'Lote detenido' : 'Videos del lote');
   pinta($('lote-acciones'), `
     ${listos ? `<div class="pestanas"><button data-vista="productos" class="${vista === 'productos' ? 'activa' : ''}">Pasos</button><button data-vista="videos" class="${vista === 'videos' ? 'activa' : ''}">Videos</button></div>` : ''}
-    ${!corre && faltan ? `<button class="boton principal" data-generar style="min-height:68px;font-size:26px">${lote.status === 'ready' ? 'Generar lote' : lote.status === 'interrupted' ? 'Reanudar' : 'Reintentar los que fallaron'}</button>` : ''}
+    ${!corre && faltan ? `<button class="boton principal" data-generar style="min-height:68px;font-size:26px">${lote.status === 'ready' ? 'Generar lote' : ['interrupted', 'stopped'].includes(lote.status) ? 'Reanudar' : 'Reintentar los que fallaron'}</button>` : ''}
     ${aprobados ? `<button class="boton aprobar" data-exportar>Exportar ${aprobados} ${aprobados === 1 ? 'aprobado' : 'aprobados'}</button>` : ''}`);
 
   const avance = ps.reduce((n, p) => n + (p.videoReady ? 6 : PASOS.filter(([id]) => ['completed', 'error'].includes(p.steps?.[id]?.status)).length), 0) / (ps.length * 6 || 1);
@@ -246,13 +247,15 @@ function pintaLote() {
     <div><b>${aprobados}</b>aprobados</div>
     <div><b>${lote.totalCalls || 0}</b>llamadas a la API</div>
     ${lote.startTime && lote.endTime ? `<div><b>${duracion(new Date(lote.endTime) - new Date(lote.startTime))}</b>de procesamiento</div>` : ''}
+    ${lote.budget?.spent != null ? `<div title="Estimado a precio de lista, sumando todos los lotes"><b>${dolares(lote.budget.spent)}</b>USD a precio de lista (tope ${dolares(lote.budget.limit)})</div>` : ''}
     <div class="barra"><i style="width:${Math.round(avance * 100)}%"></i></div>`);
 
   const sinFoto = ps.filter((p) => p.photoMissing);
-  pinta($('lote-avisos'), sinFoto.length && !corre ? `
+  pinta($('lote-avisos'), (lote.stopReason && !corre ? `
+    <div class="aviso amarillo" style="margin:18px 0">${esc(lote.stopReason)}. El lote no sigue solo: sube <code>MAX_SPEND_USD</code> en el <code>.env</code>, reinicia la app y pulsa «Reanudar».</div>` : '') + (sinFoto.length && !corre ? `
     <div class="aviso amarillo fila entre" style="margin:18px 0">
-      <span>No encontré ${sinFoto.map((p) => `<code>${esc(p.fotoOriginal)}</code>`).join(', ')}. Sin su foto, el video se genera solo con el texto.</span>
-      <button class="boton" data-fotos>Añadir fotos</button></div>` : '');
+      <span>No encontré ${sinFoto.map((p) => `<code>${esc(p.fotoOriginal)}</code>`).join(', ')}. Sin su imagen, el video se genera solo con el texto.</span>
+      <button class="boton" data-fotos>Añadir imágenes</button></div>` : ''));
 
   if (vista === 'videos' && listos) {
     pinta($('lote-productos'), `<div class="videos">${ps.map((p) => {
@@ -275,7 +278,7 @@ function pintaLote() {
     el.className = `producto ${clase === 'listo' ? 'aprobado' : clase === 'error' ? 'fallo' : clase}`;
     const imagen = p.posterUrl || p.assets.sceneUrls[0] || p.fotoPreviewUrl;
     pinta(el, `
-      ${imagen ? `<img class="foto" src="${esc(imagen)}" alt="">` : `<div class="foto">${p.photoMissing ? 'Falta la foto' : 'Sin foto'}</div>`}
+      ${imagen ? `<img class="foto" src="${esc(imagen)}" alt="">` : `<div class="foto">${p.photoMissing ? 'Falta la imagen' : 'Sin imagen'}</div>`}
       <div><div class="fila"><h3>${esc(p.nombre)}</h3>${lote.status === 'ready' ? '' : `<span class="estado ${clase}">${texto}</span>`}</div>
         ${lote.status === 'ready' ? `<p class="datos">${esc(p.caracteristicas)}</p>` : `<div class="pasos">${PASOS.map(([id, nombre]) => {
           const s = p.steps?.[id] || {};
@@ -340,8 +343,8 @@ function pintaRevision() {
     <div class="fila"><h1 style="font-size:46px">${esc(p.nombre)}</h1><span class="estado ${clase}" style="font-size:24px">${texto}</span></div>
     <div class="fila" style="gap:12px">${flecha(vecino(-1), 'Anterior')}${flecha(vecino(1), 'Siguiente')}<a class="boton" href="/batch/${esc(lote.batchId)}" data-ir="/batch/${esc(lote.batchId)}">Volver al lote</a></div>`);
   pinta($('rev-video'), `<video controls playsinline preload="metadata" poster="${esc(p.posterUrl)}" src="${esc(p.previewUrl)}"></video>`);
-  pinta($('rev-csv'), `${p.fotoPreviewUrl ? `<img src="${esc(p.fotoPreviewUrl)}" alt="Foto del CSV">` : ''}
-    <p><span class="gris">En tu CSV:</span> ${esc(p.caracteristicas)}</p><b>${esc(p.precio || 'sin precio')}</b>`);
+  pinta($('rev-csv'), `${p.fotoPreviewUrl ? `<img src="${esc(p.fotoPreviewUrl)}" alt="Imagen del CSV">` : ''}
+    <p><span class="gris">En tu CSV:</span> ${esc(p.caracteristicas).replace(/-/g, "\u2011")}</p><b>${esc(p.precio || 'sin precio')}</b>`);
   pinta($('rev-pestanas'), [['copy', 'Texto'], ['voice', 'Voz'], ['image', 'Imágenes'], ['clip', 'Clip']]
     .map(([id, nombre]) => `<button data-pieza="${id}" class="${rev.pieza === id ? 'activa' : ''}">${nombre}</button>`).join(''));
   if (pinta($('rev-panel'), panelDe(p))) pintaOndas($('rev-panel'));
@@ -374,7 +377,7 @@ function panelDe(p) {
   }
   if (rev.pieza === 'voice') {
     return `${aviso}<p style="font-size:27px;line-height:1.4">${esc(p.copy?.guion_voz)}</p>
-      ${a.voiceUrl ? `<canvas class="onda" data-audio="${esc(a.voiceUrl)}" data-color="#fafafa"></canvas>` : '<p class="gris">Este video salió sin voz.</p>'}
+      ${a.voiceUrl ? `<canvas class="onda" data-audio="${esc(a.voiceUrl)}" data-color="#f2f2f2"></canvas>` : '<p class="gris">Este video salió sin voz.</p>'}
       <div class="fila">${botonComparar(p, 'voice')}</div>
       ${pedido(p, 'Regenerar la voz', '¿Qué corrijo? Por ejemplo: lee «30 h» como «treinta horas»')}`;
   }
@@ -383,7 +386,7 @@ function panelDe(p) {
         <div class="cambios">${p.review.changes.map((c, i) => [c, i]).filter(([c]) => c.target === 'image').reverse().map(([c, i]) => `<div class="cambio"><span><b>Escena ${c.scene}</b>${esc(c.comment || 'Otra versión')}</span><button class="boton" data-comparar="${i}">Comparar</button></div>`).join('') || '<p class="gris">Elige una escena y escribe qué está mal. La imagen anterior se guarda para comparar.</p>'}</div></div>
       ${pedido(p, `Regenerar escena ${rev.escena}`, '¿Qué corrijo? Por ejemplo: los audífonos son negros')}`;
   }
-  return `${aviso}<div class="fila" style="align-items:flex-start;gap:28px">${a.clipUrl ? `<video controls muted loop playsinline src="${esc(a.clipUrl)}" style="height:336px;border-radius:14px"></video>` : '<p class="gris">Este video salió sin clip.</p>'}
+  return `${aviso}<div class="fila" style="align-items:flex-start;gap:28px">${a.clipUrl ? `<video controls muted loop playsinline src="${esc(a.clipUrl)}" style="height:336px"></video>` : '<p class="gris">Este video salió sin clip.</p>'}
       <div style="display:grid;gap:18px;justify-items:start">${r.staleClip ? '<div class="aviso amarillo">Cambiaste la escena 3 y el clip se hizo con la imagen anterior.</div>' : '<p class="gris">El clip se anima a partir de la escena 3.</p>'}${botonComparar(p, 'clip')}</div></div>
     ${pedido(p, 'Regenerar el clip', '¿Qué corrijo? Por ejemplo: cámara más lenta')}`;
 }
@@ -438,7 +441,7 @@ function compara(c) {
   const lado = (cual) => {
     if (c.target === 'image') return `<img src="${esc(c[cual])}" alt="">`;
     if (c.target === 'clip') return `<video src="${esc(c[cual])}" autoplay muted loop playsinline></video>`;
-    if (c.target === 'voice') return `<canvas class="onda" data-audio="${esc(c[cual])}" data-color="${cual === 'antes' ? '#ff4d5e' : '#3ddc84'}"></canvas><p class="gris" style="font-size:24px">Haz clic en la onda para oírla</p>`;
+    if (c.target === 'voice') return `<canvas class="onda" data-audio="${esc(c[cual])}" data-color="${cual === 'antes' ? '#ff4b5c' : '#4ade80'}"></canvas><p class="gris" style="font-size:24px">Haz clic en la onda para oírla</p>`;
     return c.campos.map((f) => `<p>${marcaDiferencias(c.antes[f] || '', c.despues[f] || '')[cual === 'antes' ? 0 : 1]}</p>`).join('');
   };
   const nota = c.comment ? `«${esc(c.comment)}»` : c.target === 'copy' ? 'Editado a mano' : 'Otra versión';

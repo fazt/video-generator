@@ -5,6 +5,7 @@ import axios from 'axios';
 import { ArkService, describeError, sniffImageMime, toDataUri } from './arkService.js';
 import { VideoComposer, extractPoster } from './videoComposer.js';
 import { reviewMethods, publicReview } from './review.js';
+import { Budget, BudgetError, estimate, spendLimit } from './budget.js';
 
 const MAX_PARALLEL = Math.max(1, Number(process.env.MAX_PARALLEL) || 2);
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -37,6 +38,7 @@ function photoSearchDirs(rootDir) {
 const STATE_FILE = 'estado.json';
 const SUMMARY_FILE = 'resumen.json';
 const CALLS_FILE = 'llamadas.jsonl';
+const SPEND_FILE = 'gasto.json';
 
 /**
  * Gestiona los lotes de generación de forma independiente del navegador:
@@ -49,6 +51,7 @@ export class BatchManager {
   constructor({ outputDir, rootDir }) {
     this.outputDir = outputDir;
     this.rootDir = rootDir;
+    this.budget = new Budget(path.join(outputDir, SPEND_FILE), spendLimit()); // común a todos los lotes
     this.batches = new Map();   // batchId -> estado
     this.clients = new Map();   // batchId -> Set<res> (conexiones SSE)
     this.active = new Set();    // lotes procesándose en este proceso
@@ -350,6 +353,8 @@ export class BatchManager {
       endTime: batch.endTime,
       totalCalls: batch.totalCalls,
       totalMs: batch.totalMs,
+      budget: this.budget.toPublic(),
+      stopReason: batch.stopReason || null,
       ...this.counts(batch),
       products: batch.products.map(p => this.publicProduct(batch, p))
     };
@@ -478,7 +483,7 @@ export class BatchManager {
   }
 
   emitBatch(batch) {
-    this.emit(batch, 'batch_update', { status: batch.status, ...this.counts(batch) });
+    this.emit(batch, 'batch_update', { status: batch.status, totalCalls: batch.totalCalls, budget: this.budget.toPublic(), ...this.counts(batch) });
   }
 
   // ===========================================================================
@@ -497,6 +502,11 @@ export class BatchManager {
 
     const pending = batch.products.filter(p => p.status !== 'completed');
     if (pending.length === 0) return { ok: false, code: 409, error: 'Todos los videos de este lote ya están generados' };
+    try {
+      this.budget.check(this._pendingCost(batch, pending[0]), 'El siguiente video');
+    } catch (e) {
+      return { ok: false, code: 409, error: e.message };
+    }
 
     for (const product of pending) {
       product.status = 'pending';
@@ -508,6 +518,7 @@ export class BatchManager {
     }
 
     batch.status = 'running';
+    batch.stopReason = null;
     batch.startTime = new Date().toISOString();
     batch.endTime = null;
     this.save(batch);
@@ -524,26 +535,50 @@ export class BatchManager {
   }
 
   async _run(batch, arkConfig) {
-    const ark = new ArkService(arkConfig.apiKey, arkConfig.baseUrl, { ttsSpeaker: arkConfig.ttsSpeaker });
+    const ark = new ArkService(arkConfig.apiKey, arkConfig.baseUrl, { ttsSpeaker: arkConfig.ttsSpeaker, budget: this.budget });
     const queue = batch.products.filter(p => p.status !== 'completed');
     console.log(`▶️  Lote ${batch.id}: ${queue.length} producto(s) por generar`);
 
     const worker = async () => {
-      while (queue.length > 0) {
+      while (queue.length > 0 && !batch.stopReason) {
         const product = queue.shift();
-        await this._processProduct(batch, product, ark);
+        try {
+          // No se empieza un video que no se puede terminar con lo que queda
+          const committed = batch.products.filter((p) => p.status === 'running').reduce((sum, p) => sum + this._pendingCost(batch, p), 0);
+          this.budget.check(this._pendingCost(batch, product), 'El siguiente video', committed);
+          await this._processProduct(batch, product, ark);
+        } catch (e) {
+          if (!(e instanceof BudgetError)) throw e;
+          batch.stopReason ||= e.message;
+        }
       }
     };
     await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, queue.length) }, worker));
 
-    batch.status = 'completed';
+    // Al llegar al tope el lote se detiene y espera: no se reanuda solo
+    batch.status = batch.stopReason ? 'stopped' : 'completed';
     batch.endTime = new Date().toISOString();
     this.save(batch);
     this.writeSummary(batch);
     this.emitBatch(batch);
-    this.emit(batch, 'batch_complete', this.toPublic(batch));
+    this.emit(batch, batch.stopReason ? 'state' : 'batch_complete', this.toPublic(batch));
     const { completedProducts, failedProducts } = this.counts(batch);
+    if (batch.stopReason) return console.warn(`⏹️  Lote ${batch.id} detenido con ${completedProducts} video(s). ${batch.stopReason}`);
     console.log(`✅ Lote ${batch.id} terminado: ${completedProducts} video(s), ${failedProducts} con error`);
+  }
+
+  /** Lo que falta pagar para terminar un producto, a precio de lista y contando solo las piezas que no existen. */
+  _pendingCost(batch, product) {
+    const dir = path.join(this.dirOf(batch), `product_${product.index}`);
+    const missing = (name) => !fs.existsSync(path.join(dir, name)) || fs.statSync(path.join(dir, name)).size === 0;
+    const { analysis, analysisFallback, copy, copyFallback, clipTaskId } = product.results;
+    let cost = 0;
+    if (!analysis || analysisFallback) cost += estimate.text(1500);
+    if (!copy || copyFallback) cost += estimate.text(1000);
+    if (copyFallback || missing('voice.mp3')) cost += estimate.voice(copy && !copyFallback ? copy.guion_voz.length : 200);
+    for (const n of [1, 2, 3]) if (missing(`scene_${n}.jpg`)) cost += estimate.image(n > 1 || !!product.foto);
+    if (missing('clip.mp4') && !clipTaskId) cost += estimate.clip();
+    return cost;
   }
 
   /**
@@ -563,6 +598,7 @@ export class BatchManager {
     } catch { /* no bloquear la generación por el log */ }
     if (isCall) batch.totalCalls++;
     batch.totalMs += callData.ms || 0;
+    this.emitBatch(batch);
   }
 
   _setStep(batch, product, step, status, extra = {}) {
@@ -740,6 +776,16 @@ export class BatchManager {
       product.status = 'completed';
       this.emitProduct(batch, product);
     } catch (error) {
+      if (error instanceof BudgetError) {
+        // No es un fallo del producto: queda pendiente, con lo que ya tenía hecho
+        for (const [name, step] of Object.entries(product.steps)) {
+          if (step?.status === 'running') product.steps[name] = { status: 'pending' };
+        }
+        product.status = 'pending';
+        this.emitProduct(batch, product);
+        this.emitBatch(batch);
+        throw error;
+      }
       const message = describeError(error);
       console.error(`Error procesando el producto ${product.index} del lote ${batch.id}:`, message);
       for (const [name, step] of Object.entries(product.steps)) {

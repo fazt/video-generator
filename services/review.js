@@ -132,7 +132,7 @@ export const reviewMethods = {
     const before = { ...(product.steps[piece.step] || {}) };
     this._setStep(batch, product, piece.step, 'running', { detail: n ? `escena ${n}` : 'corrigiendo' });
 
-    const ark = new ArkService(arkConfig.apiKey, arkConfig.baseUrl, { ttsSpeaker: arkConfig.ttsSpeaker });
+    const ark = new ArkService(arkConfig.apiKey, arkConfig.baseUrl, { ttsSpeaker: arkConfig.ttsSpeaker, budget: this.budget });
     this._regenerate(batch, product, ark, { target, scene: n, comment: note, piece })
       .catch((e) => { review.error = describeError(e); })
       .finally(() => {

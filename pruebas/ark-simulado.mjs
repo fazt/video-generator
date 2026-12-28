@@ -25,7 +25,7 @@ export async function startMock({ port = 0, delay = 1 } = {}) {
   fs.copyFileSync(FONT, path.join(dir, 'f.ttf'));
   const calls = [];
   const tasks = new Map();
-  let failNext = null;
+  let failure = null; // { model, times, status }
   let images = 0;
 
   // El clip y la voz se hacen una vez; cada imagen, al pedirla, con su número para distinguirlas
@@ -55,7 +55,7 @@ export async function startMock({ port = 0, delay = 1 } = {}) {
 
     const prompt = body.prompt || body.content?.[0]?.text || JSON.stringify(body.messages || '');
     calls.push({ route, model: body.model, prompt, reference: !!body.image || !!body.content?.[1] });
-    if (failNext === body.model) { failNext = null; await wait(1); return json(400, { error: { code: 'Simulado', message: 'fallo de prueba' } }); }
+    if (failure?.model === body.model && failure.times-- > 0) { await wait(1); return json(failure.status, { error: { code: 'Simulado', message: 'fallo de prueba' } }); }
 
     if (route === '/chat/completions') {
       await wait(3);
@@ -80,7 +80,7 @@ export async function startMock({ port = 0, delay = 1 } = {}) {
   return {
     baseUrl: `http://127.0.0.1:${server.address().port}/api/v3`,
     calls,
-    failNext: (model) => { failNext = model; },
+    failNext: (model, { times = 1, status = 400 } = {}) => { failure = { model, times, status }; },
     close: () => { server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); }
   };
 }

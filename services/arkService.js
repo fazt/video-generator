@@ -1,6 +1,7 @@
 import axios from 'axios';
 import fs from 'fs/promises';
 import { normalizeForTTS } from '../utils/textNormalizer.js';
+import { BudgetError, actual, estimate } from './budget.js';
 
 /**
  * Cliente de la API de BytePlus ModelArk (pago por uso).
@@ -67,6 +68,8 @@ export class ArkService {
     this.apiKey = apiKey;
     this.baseUrl = baseUrl;
     this.ttsSpeaker = options.ttsSpeaker || null;
+    this.budget = options.budget;
+    if (!this.budget) throw new Error('Falta el tope de gasto');
     this.client = axios.create({
       baseURL: baseUrl,
       headers: {
@@ -79,24 +82,28 @@ export class ArkService {
     });
   }
 
-  /** POST con reintentos ante errores transitorios (429 / 5xx / red caída). */
-  async _post(url, body, config = {}, attempts = 3) {
-    let lastError;
-    for (let i = 0; i < attempts; i++) {
+  /**
+   * Única puerta de las llamadas que cuestan. Cada intento se anota antes en el tope de gasto,
+   * y si no cabe lanza BudgetError sin llamar. Reintenta como máximo una vez por paso,
+   * y solo ante errores transitorios (429 / 5xx / red caída).
+   */
+  async _post(url, body, cost, { config, retries = { left: 1 } } = {}) {
+    for (;;) {
+      const charge = this.budget.reserve(cost);
       try {
-        return await this.client.post(url, body, config);
+        const response = await this.client.post(url, body, config);
+        return { data: response.data, charge };
       } catch (error) {
-        lastError = error;
         const status = error?.response?.status;
-        const networkError = !error.response && ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNREFUSED'].includes(error.code);
-        if (i < attempts - 1 && (TRANSIENT_STATUS.has(status) || networkError)) {
-          await sleep(2000 * (i + 1) ** 2);
-          continue;
-        }
-        throw error;
+        const notSent = ['EAI_AGAIN', 'ECONNREFUSED', 'ENOTFOUND'].includes(error.code);
+        // Si la API contestó con un error no hay cobro. Si se cortó a mitad no se sabe: se deja contado
+        if (status || notSent) charge.settle(0);
+        const transient = TRANSIENT_STATUS.has(status) || (!status && (notSent || ['ECONNRESET', 'ETIMEDOUT'].includes(error.code)));
+        if (!transient || retries.left < 1) throw error;
+        retries.left--;
+        await sleep(2000);
       }
     }
-    throw lastError;
   }
 
   async _download(url, outputPath, timeout = 120000) {
@@ -121,12 +128,14 @@ export class ArkService {
     };
 
     let response;
+    const retries = { left: 1 };
     try {
-      response = await this._post('/chat/completions', body);
+      response = await this._post('/chat/completions', body, estimate.text(maxTokens), { retries });
     } catch (error) {
-      if (error?.response?.status === 400 && /thinking/i.test(describeError(error))) {
+      if (error?.response?.status === 400 && retries.left > 0 && /thinking/i.test(describeError(error))) {
+        retries.left--;
         delete body.thinking;
-        response = await this._post('/chat/completions', body);
+        response = await this._post('/chat/completions', body, estimate.text(maxTokens), { retries });
       } else {
         throw error;
       }
@@ -137,13 +146,17 @@ export class ArkService {
       ? content.map(part => part?.text || '').join('')
       : (content || '');
     const usage = response.data?.usage || {};
+    if (usage.prompt_tokens || usage.completion_tokens) {
+      response.charge.settle(actual.text(usage.prompt_tokens || 0, usage.completion_tokens || 0));
+    }
 
     return {
       text,
       usage: {
         input_tokens: usage.prompt_tokens || 0,
         output_tokens: usage.completion_tokens || 0,
-        total_tokens: usage.total_tokens || (usage.prompt_tokens || 0) + (usage.completion_tokens || 0)
+        total_tokens: usage.total_tokens || (usage.prompt_tokens || 0) + (usage.completion_tokens || 0),
+        usd_lista: response.charge.usd
       }
     };
   }
@@ -193,6 +206,7 @@ Devuelve SOLO un JSON válido con:
         usage: { model: MODELS.text, step: 'analyze_product', ...usage, ms }
       };
     } catch (error) {
+      if (error instanceof BudgetError) throw error;
       const ms = Date.now() - startTime;
       const message = describeError(error);
       return {
@@ -267,6 +281,7 @@ Devuelve SOLO un JSON válido sin explicaciones:
         usage: { model: MODELS.text, step: 'generate_copy', ...usage, ms }
       };
     } catch (error) {
+      if (error instanceof BudgetError) throw error;
       const ms = Date.now() - startTime;
       const message = describeError(error);
       return {
@@ -307,10 +322,12 @@ Devuelve SOLO un JSON válido sin explicaciones:
         model: MODELS.voice,
         content,
         output_format: 'mp3'
-      });
+      }, estimate.voice(textoNormalizado.length));
 
       const data = response.data || {};
       if (data.error) throw new Error([data.error.code, data.error.message].filter(Boolean).join(': '));
+
+      if (data.usage?.duration_ms) response.charge.settle(actual.voice(data.usage.duration_ms));
 
       const audioUrl = data.content?.audios?.[0]?.url;
       if (!audioUrl) throw new Error('La API no devolvió la URL del audio');
@@ -327,10 +344,12 @@ Devuelve SOLO un JSON válido sin explicaciones:
           step: 'generate_voice',
           input_chars: textoNormalizado.length,
           audio_ms: data.usage?.duration_ms || null,
+          usd_lista: response.charge.usd,
           ms
         }
       };
     } catch (error) {
+      if (error instanceof BudgetError) throw error;
       const ms = Date.now() - startTime;
       const message = describeError(error);
       return {
@@ -362,7 +381,7 @@ Devuelve SOLO un JSON válido sin explicaciones:
         body.image = referenceImageDataUri;
       }
 
-      const response = await this._post('/images/generations', body, { timeout: 180000 });
+      const response = await this._post('/images/generations', body, estimate.image(!!referenceImageDataUri), { config: { timeout: 180000 } });
 
       const item = response.data?.data?.[0];
       if (response.data?.error) throw new Error(response.data.error.message || 'Error generando la imagen');
@@ -381,9 +400,10 @@ Devuelve SOLO un JSON válido sin explicaciones:
         success: true,
         imagePath: outputPath,
         ms,
-        usage: { model: MODELS.image, step: 'generate_scene', ms }
+        usage: { model: MODELS.image, step: 'generate_scene', usd_lista: response.charge.usd, ms }
       };
     } catch (error) {
+      if (error instanceof BudgetError) throw error;
       const ms = Date.now() - startTime;
       const message = describeError(error);
       return {
@@ -471,7 +491,7 @@ Devuelve SOLO un JSON válido sin explicaciones:
           { type: 'image_url', image_url: { url: toDataUri(imageBuffer) }, role: 'first_frame' }
         ],
         duration: 5
-      }, {}, 2);
+      }, estimate.clip());
 
       const taskId = response.data?.id;
       if (!taskId) throw new Error('No se recibió el id de la tarea de video');
@@ -481,9 +501,10 @@ Devuelve SOLO un JSON válido sin explicaciones:
         success: true,
         taskId,
         ms,
-        usage: { model: MODELS.video, step: 'create_video_clip', task_id: taskId, ms }
+        usage: { model: MODELS.video, step: 'create_video_clip', task_id: taskId, usd_lista: response.charge.usd, ms }
       };
     } catch (error) {
+      if (error instanceof BudgetError) throw error;
       const ms = Date.now() - startTime;
       const message = describeError(error);
       return {
@@ -557,6 +578,8 @@ Devuelve SOLO un JSON válido sin explicaciones:
         } catch (error) {
           return { success: false, error: `No se pudo descargar el clip: ${describeError(error)}` };
         }
+        const tokens = result.usage?.completion_tokens;
+        if (tokens) this.budget.adjust(actual.clip(tokens) - estimate.clip()); // al crearlo se contó un clip típico
         return {
           success: true,
           videoPath: outputPath,
@@ -564,7 +587,7 @@ Devuelve SOLO un JSON válido sin explicaciones:
             model: MODELS.video,
             step: 'download_video',
             task_id: taskId,
-            output_tokens: result.usage?.completion_tokens || 0,
+            output_tokens: tokens || 0,
             ms: Date.now() - startTime
           }
         };

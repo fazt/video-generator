@@ -18,14 +18,14 @@ export const PIPELINE = ['analysis', 'copy', 'voice', 'images', 'videoClip', 'co
 // Estados de la tarea del clip que devuelve ModelArk
 export const STEP_DETAIL_ES = { queued: 'en cola', running: 'generando', succeeded: 'descargando' };
 
-// Disposición del diagrama (coordenadas de React Flow): 2 filas de 4 casillas, de izquierda a derecha.
-// En una sola fila de 8 el diagrama quedaba diminuto en una pantalla normal.
+// Disposición del diagrama (coordenadas de React Flow): 3 filas de izquierda a derecha.
+// Con el panel del resultado abierto queda media pantalla: en filas más largas no se leía.
 export const LAYOUT = {
   startX: 50,
   nodeY: 0,
-  cols: 4,
-  stepX: 400,       // casilla (330) + separación
-  rowY: 390,        // distancia entre filas (deja sitio a las fichas)
+  cols: 3,
+  stepX: 380,       // casilla (330) + separación
+  rowY: 330,        // distancia entre filas (deja sitio a las fichas)
   tokenDY: 196,     // primera ficha, debajo de su casilla
   tokenGap: 56,     // separación entre fichas en la misma casilla
   tokenLanes: 3,    // espacio reservado al encuadrar (el servidor procesa 2 en paralelo por defecto)
