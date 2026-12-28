@@ -23,7 +23,7 @@ npm install
 npm start
 ```
 
-Abre http://localhost:3000. La API Key se puede configurar desde la web (⚙️ Configuración, se guarda en `.env`) o copiando `.env.example` a `.env` y rellenándolo. El archivo `.env` y la carpeta `output/` no se suben al repositorio.
+Abre http://localhost:3000. La API Key se puede configurar desde la web (Configuración, se guarda en `.env`) o copiando `.env.example` a `.env` y rellenándolo. El archivo `.env` y la carpeta `output/` no se suben al repositorio.
 
 | Variable | Para qué |
 |---|---|
@@ -49,9 +49,9 @@ Abre http://localhost:3000. La API Key se puede configurar desde la web (⚙️ 
 
 Se acepta `,` o `;` como separador (el CSV de Excel en español usa `;`), UTF-8 o Windows-1252, y comillas sueltas como las pulgadas (`1.4"`). Si una descripción lleva comas sin comillas, las celdas sobrantes se vuelven a unir para que precio y foto no se desplacen.
 
-**Imágenes locales:** si la columna `foto` tiene nombres de archivo (`raspberry.jpg`), el servidor las busca en la carpeta del proyecto, en `fotos/`, en Escritorio, Descargas e Imágenes del usuario y en las carpetas de `PHOTOS_DIR` (`.env`). También se pueden seleccionar o arrastrar **junto con el CSV**. Se copian al lote, así que ya se ven antes de generar. Si alguna no aparece, el lote lo avisa y se puede añadir después con "➕ Añadir imágenes". También vale una ruta relativa a la carpeta del proyecto o una ruta absoluta.
+**Imágenes locales:** si la columna `foto` tiene nombres de archivo (`raspberry.jpg`), el servidor las busca en la carpeta del proyecto, en `fotos/`, en Escritorio, Descargas e Imágenes del usuario y en las carpetas de `PHOTOS_DIR` (`.env`). También se pueden seleccionar o arrastrar **junto con el CSV**. Se copian al lote, así que ya se ven antes de generar. Si alguna no aparece, el lote lo avisa y se puede añadir después con «Añadir fotos». También vale una ruta relativa a la carpeta del proyecto o una ruta absoluta.
 
-Los lotes se pueden borrar desde el Historial (🗑️ Borrar), salvo mientras se están generando.
+Los lotes se pueden borrar desde el Historial, salvo mientras se están generando.
 
 ```csv
 nombre,características,precio,foto
@@ -76,6 +76,32 @@ Si falla un paso intermedio, el video se compone igual con lo que haya (texto ge
 
 ---
 
+Un producto sin errores usa **7 llamadas**: análisis, texto, voz, 3 imágenes y clip.
+
+---
+
+## Revisión: nada se exporta sin aprobar
+
+Cuando un video termina queda **Por revisar**. Desde el lote (botón «Revisar») o desde la vista de flujo se puede:
+
+| Acción | Llamadas a la API |
+|---|---|
+| Editar el guion, los textos en pantalla y el llamado final | 0 (solo se vuelve a unir el video) |
+| Regenerar la voz, una de las 3 imágenes o el clip, con un comentario | 1 cada vez |
+| Comparar el antes y el después de cada cambio | 0 |
+| Marcar apariencia, especificaciones, precio y promesa, y aprobar | 0 |
+| Exportar los aprobados a `output/<lote>/exportados` | 0 |
+
+Si se cambia el guion, hay que regenerar la voz antes de aprobar. Cualquier cambio posterior retira la aprobación. Las versiones anteriores se guardan en `product_N/versiones`, y si una corrección falla se queda la que había.
+
+`output/<lote>/llamadas.jsonl` anota cada llamada con su modelo, su producto y su duración; las de la revisión llevan `"motivo": "revisión"` y el comentario.
+
+## Pruebas
+
+`npm test` recorre todo contra un simulador local (`pruebas/ark-simulado.mjs`), sin llamar a ModelArk. `demo/` trae un CSV de 5 productos con precios de ejemplo y una foto.
+
+---
+
 ## 📁 Estructura
 
 ```
@@ -84,10 +110,12 @@ video-generator/
 ├── services/
 │   ├── batchManager.js       # Cola de lotes, persistencia, reanudación, SSE
 │   ├── arkService.js         # Llamadas a ModelArk
+│   ├── review.js             # Revisión: editar, regenerar, comparar, aprobar y exportar
 │   └── videoComposer.js      # Composición con ffmpeg (una sola pasada)
 ├── utils/
 │   └── textNormalizer.js     # Normalización de texto para la voz
-├── public/index.html         # Frontend (URLs: /, /history, /batch/<id>, /config)
+├── public/index.html, app.js # Frontend (URLs: /, /history, /batch/<id>, /batch/<id>/revisar/<n>, /config)
+├── public/estilo.css         # Colores y letra, comunes a la página y a la vista de flujo
 ├── public/flow/              # Vista de flujo ya compilada
 ├── flow-ui/                  # Código React (Vite) de la vista de flujo
 ├── .env.example              # Variables de entorno de ejemplo
@@ -110,7 +138,11 @@ video-generator/
 | `POST` | `/api/batch/:id/start` | Inicia, reanuda o reintenta los productos sin video |
 | `GET` | `/api/batch/:id` | Estado completo del lote |
 | `GET` | `/api/batch/:id/events` | Progreso en vivo (SSE); desconectarse no detiene nada |
-| `GET` | `/api/batch/:id/download/:index` | Descarga el MP4 final de un producto |
+| `PUT` | `/api/batch/:id/product/:index/copy` | Edita los textos |
+| `POST` | `/api/batch/:id/product/:index/regenerate` | `{ target: voice, image o clip, scene, comment }` |
+| `POST` | `/api/batch/:id/product/:index/approve` | `{ approved, checks }` |
+| `POST` | `/api/batch/:id/export` | Copia los aprobados a `exportados/` |
+| `GET` | `/api/batch/:id/download/:index` | Descarga el MP4 de un producto aprobado |
 | `GET` | `/api/batch/:id/results` | Resumen y videos del lote |
 | `GET` | `/api/batches` | Historial |
 
