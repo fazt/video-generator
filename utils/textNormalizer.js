@@ -66,8 +66,12 @@ export function normalizeForTTS(text) {
   normalized = normalized.replace(/(\d+)\s*Hz\b/gi, '$1 hercios');
   normalized = normalized.replace(/(\d+)\s*(?:"|''|”|″)/g, '$1 pulgadas');
   
-  // Precios
-  normalized = normalized.replace(/\$(\d+(\.\d+)?)/g, '$1 dólares');
+  // Precios: "$12.90", "USD 12.90", "12.90 USD" o "12.90 dólares" → "12 dólares con 90 centavos"
+  normalized = normalized.replace(/(?:US)?\$\s*(\d+(?:[.,]\d+)?)(?:\s*(?:USD|d[oó]lares))?/gi, '$1 dólares');
+  normalized = normalized.replace(/\bUSD\s*(\d+(?:[.,]\d+)?)/g, '$1 dólares');
+  normalized = normalized.replace(/(\d)\s*USD\b/g, '$1 dólares');
+  normalized = normalized.replace(/(\d+)[.,](\d{2})\s*d[oó]lares/gi, (_, whole, cents) =>
+    Number(cents) ? `${whole} dólares con ${Number(cents)} centavos` : `${whole} dólares`);
   normalized = normalized.replace(/€(\d+(\.\d+)?)/g, '$1 euros');
   normalized = normalized.replace(/(\d+(\.\d+)?)\s*€/g, '$1 euros');
   

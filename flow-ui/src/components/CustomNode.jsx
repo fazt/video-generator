@@ -1,89 +1,34 @@
 import React from 'react';
 import { Handle, Position } from 'reactflow';
 
-function getStatusBadgeClass(status) {
-  switch (status) {
-    case 'completed': return 'status-badge-completed';
-    case 'running': return 'status-badge-running';
-    case 'error': return 'status-badge-error';
-    default: return 'status-badge-pending';
-  }
-}
+export const STATUS_TEXT = { completed: 'Listo', running: 'En curso', error: 'Error', pending: 'En espera' };
+export const STATUS_CLASS = { completed: 'listo', running: 'curso', error: 'error', pending: '' };
 
-function getStatusText(status) {
-  switch (status) {
-    case 'completed': return 'Listo';
-    case 'running': return 'En curso';
-    case 'error': return 'Error';
-    default: return 'En espera';
-  }
-}
-
-const HANDLE_STYLE = { background: '#475569', width: 8, height: 8 };
-
-/** Contadores del lote en esta casilla. */
-function Counts({ stepId, counts }) {
-  if (!counts) return null;
-  if (stepId === 'csv') {
-    return <div className="node-counts"><span>{counts.total} productos</span></div>;
-  }
-  if (stepId === 'video') {
-    return (
-      <div className="node-counts">
-        <span className="count-done" title="Videos terminados">🎬 {counts.done}/{counts.total}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="node-counts">
-      <span className="count-done" title="Productos que ya pasaron por este paso">✓ {counts.done}/{counts.total}</span>
-      {counts.error > 0 && <span className="count-error" title="Productos con error en este paso">✗ {counts.error}</span>}
-    </div>
-  );
+function countText(id, counts) {
+  if (!counts) return '';
+  if (id === 'csv') return `${counts.total} productos`;
+  if (id === 'video') return `${counts.approved}/${counts.done} aprobados`;
+  return `${counts.done}/${counts.total}${counts.error ? ` · ${counts.error} con error` : ''}`;
 }
 
 /**
- * Casilla de un paso. El borde y la etiqueta muestran el estado del producto seleccionado
- * en el listado; los contadores, el del lote entero. Si hay productos trabajando aquí, se ilumina.
+ * Casilla de un paso. El borde y el estado son los del producto elegido en el listado;
+ * los contadores, los del lote entero. Si hay productos trabajando aquí, se ilumina.
  */
-function CustomNode({ data, selected }) {
-  const { id, name, icon, model, status, counts, active } = data;
-
-  const nodeClasses = [
-    'custom-node',
-    `status-${status}`,
-    active > 0 ? 'has-active' : '',
-    selected ? 'selected' : '',
-  ].filter(Boolean).join(' ');
-
+export default function CustomNode({ data, selected }) {
+  const { id, name, model, status, counts, active } = data;
   return (
-    <div className={nodeClasses}>
-      <Handle type="target" id="left" position={Position.Left} style={HANDLE_STYLE} />
-      <Handle type="target" id="top" position={Position.Top} style={HANDLE_STYLE} />
-
-      <div className="node-header">
-        <span className="node-icon">{icon}</span>
-        <span className="node-title">{name}</span>
+    <div className={`casilla ${STATUS_CLASS[status] || ''} ${active > 0 ? 'activa' : ''} ${selected ? 'elegida' : ''}`}>
+      <Handle type="target" id="left" position={Position.Left} />
+      <Handle type="target" id="top" position={Position.Top} />
+      <strong>{name}</strong>
+      <span className="modelo">{model || 'en tu servidor'}</span>
+      <div>
+        <span className={`estado ${STATUS_CLASS[status] || ''}`}>{STATUS_TEXT[status] || 'En espera'}</span>
+        <span className="cuenta">{countText(id, counts)}</span>
       </div>
-
-      {model && <div className="node-model">{model}</div>}
-
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginTop: '0.5rem' }}>
-        <span className={`node-status-badge ${getStatusBadgeClass(status)}`}>
-          {status === 'running' && <span className="spinner-small" style={{ display: 'inline-block' }} />}
-          {status === 'completed' && '✓'}
-          {status === 'error' && '✗'}
-          {status === 'pending' && '○'}
-          {' '}
-          {getStatusText(status)}
-        </span>
-        <Counts stepId={id} counts={counts} />
-      </div>
-
-      <Handle type="source" id="right" position={Position.Right} style={HANDLE_STYLE} />
-      <Handle type="source" id="bottom" position={Position.Bottom} style={HANDLE_STYLE} />
+      <Handle type="source" id="right" position={Position.Right} />
+      <Handle type="source" id="bottom" position={Position.Bottom} />
     </div>
   );
 }
-
-export default CustomNode;

@@ -336,7 +336,27 @@ app.get('/api/batch/:batchId/product/:index', (req, res) => {
   res.json({ ...manager.publicProduct(batch, product), results: product.results });
 });
 
-// Descargar el video final de un producto
+// ---- Revisión: nada se exporta sin que una persona lo apruebe ----
+const reviewRoute = (action) => async (req, res) => {
+  try {
+    const result = await action(req.params.batchId, Number.parseInt(req.params.index, 10), req.body || {});
+    if (!result.ok) return res.status(result.code || 400).json({ error: result.error });
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Editar el guion y los textos en pantalla (0 llamadas a la API)
+app.put('/api/batch/:batchId/product/:index/copy', reviewRoute((id, i, body) => manager.updateCopy(id, i, body)));
+// Regenerar la voz, una imagen o el clip con un comentario (1 llamada). Responde al momento; el avance llega por SSE
+app.post('/api/batch/:batchId/product/:index/regenerate', reviewRoute((id, i, body) => manager.regenerate(id, i, body, arkConfig())));
+// Aprobar (o quitar la aprobación)
+app.post('/api/batch/:batchId/product/:index/approve', reviewRoute((id, i, body) => manager.approve(id, i, body)));
+// Copiar los videos aprobados a output/<lote>/exportados
+app.post('/api/batch/:batchId/export', reviewRoute((id) => manager.exportApproved(id)));
+
+// Descargar el video final de un producto (solo si está aprobado)
 app.get('/api/batch/:batchId/download/:index', (req, res) => {
   const batch = manager.get(req.params.batchId);
   if (!batch) return res.status(404).json({ error: 'Lote no encontrado' });
@@ -348,6 +368,9 @@ app.get('/api/batch/:batchId/download/:index', (req, res) => {
   const videoPath = manager.finalVideoPath(batch, index);
   if (!fs.existsSync(videoPath)) {
     return res.status(404).json({ error: 'El video de este producto todavía no está generado' });
+  }
+  if (!product.review?.approved) {
+    return res.status(409).json({ error: 'Falta aprobar este video: revísalo antes de exportarlo' });
   }
 
   // Nombre legible: versión ASCII para navegadores antiguos + filename* en UTF-8 (conserva tildes y ñ)

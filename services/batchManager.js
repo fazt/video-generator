@@ -4,6 +4,7 @@ import path from 'path';
 import axios from 'axios';
 import { ArkService, describeError, sniffImageMime, toDataUri } from './arkService.js';
 import { VideoComposer, extractPoster } from './videoComposer.js';
+import { reviewMethods, publicReview } from './review.js';
 
 const MAX_PARALLEL = Math.max(1, Number(process.env.MAX_PARALLEL) || 2);
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -51,6 +52,7 @@ export class BatchManager {
     this.batches = new Map();   // batchId -> estado
     this.clients = new Map();   // batchId -> Set<res> (conexiones SSE)
     this.active = new Set();    // lotes procesándose en este proceso
+    this.reviewing = new Set(); // "lote/índice" de los productos con una corrección en curso
 
     // Mantiene vivas las conexiones SSE (proxies, antivirus, etc.)
     this.heartbeat = setInterval(() => {
@@ -136,8 +138,10 @@ export class BatchManager {
             product.status = 'pending';
           }
           for (const step of Object.values(product.steps)) {
-            if (step?.status === 'running') step.status = 'pending';
+            // Una corrección a medias no toca lo que ya había: el paso sigue listo
+            if (step?.status === 'running') step.status = product.status === 'completed' ? 'completed' : 'pending';
           }
+          if (product.review) product.review.busy = null;
         }
 
         if (batch.status === 'running') {
@@ -301,7 +305,7 @@ export class BatchManager {
   remove(batchId) {
     const batch = this.get(batchId);
     if (!batch) return { ok: false, code: 404, error: 'Lote no encontrado' };
-    if (this.active.has(batchId)) {
+    if (this.active.has(batchId) || batch.products.some(p => this.reviewing.has(`${batchId}/${p.index}`))) {
       return { ok: false, code: 409, error: 'El lote se está generando: espera a que termine para borrarlo' };
     }
     const dir = path.resolve(this.dirOf(batch));
@@ -357,8 +361,10 @@ export class BatchManager {
     const base = `/output/${encodeURIComponent(batch.id)}/${product.index}`;
     // Archivos intermedios como URLs servibles (nunca rutas del disco), para la vista de flujo
     const productDir = path.join(this.dirOf(batch), `product_${product.index}`);
+    // ?v= cambia con cada corrección, para que el navegador no muestre el archivo anterior
+    const version = product.review?.changes?.length ? `?v=${product.review.changes.length}` : '';
     const assetUrl = (name) => fs.existsSync(path.join(productDir, name))
-      ? `/output/${encodeURIComponent(batch.id)}/product_${product.index}/${encodeURIComponent(name)}`
+      ? `/output/${encodeURIComponent(batch.id)}/product_${product.index}/${name.split('/').map(encodeURIComponent).join('/')}${version}`
       : null;
     const photoFile = product.foto ? this._photoFile(productDir) : null;
     // Una foto local que no llegó: el video se generaría sin ella
@@ -394,9 +400,10 @@ export class BatchManager {
         clipUrl: assetUrl('clip.mp4')
       },
       videoReady: ready,
+      review: publicReview(product, assetUrl),
       downloadUrl: ready ? `/api/batch/${batch.id}/download/${product.index}` : null,
-      previewUrl: ready ? `${base}_final.mp4` : null,
-      posterUrl: poster ? `${base}_poster.jpg` : null
+      previewUrl: ready ? `${base}_final.mp4${version}` : null,
+      posterUrl: poster ? `${base}_poster.jpg${version}` : null
     };
   }
 
@@ -405,6 +412,7 @@ export class BatchManager {
     return {
       totalProducts: products.length,
       completedProducts: products.filter(p => p.status === 'completed').length,
+      approvedProducts: products.filter(p => p.status === 'completed' && p.review?.approved).length,
       failedProducts: products.filter(p => p.status === 'error').length,
       runningProducts: products.filter(p => p.status === 'running').length
     };
@@ -538,12 +546,22 @@ export class BatchManager {
     console.log(`✅ Lote ${batch.id} terminado: ${completedProducts} video(s), ${failedProducts} con error`);
   }
 
-  _logCall(batch, callData) {
+  /**
+   * Anota una llamada en llamadas.jsonl. La descarga del clip también se anota (trae los tokens
+   * que consumió), pero no es otra llamada a un modelo y no suma en el contador.
+   */
+  _logCall(batch, callData, product = null, extra = {}) {
     if (!callData) return;
+    const isCall = callData.step !== 'download_video';
     try {
-      fs.appendFileSync(path.join(this.dirOf(batch), CALLS_FILE), JSON.stringify({ ts: new Date().toISOString(), ...callData }) + '\n');
+      fs.appendFileSync(path.join(this.dirOf(batch), CALLS_FILE), JSON.stringify({
+        ts: new Date().toISOString(),
+        ...(product ? { product: product.index, nombre: product.nombre } : {}),
+        ...callData,
+        ...extra
+      }) + '\n');
     } catch { /* no bloquear la generación por el log */ }
-    batch.totalCalls++;
+    if (isCall) batch.totalCalls++;
     batch.totalMs += callData.ms || 0;
   }
 
@@ -583,7 +601,7 @@ export class BatchManager {
       if (!results.analysis || results.analysisFallback) {
         this._setStep(batch, product, 'analysis', 'running');
         const r = await ark.analyzeProduct(product, photoDataUri);
-        this._logCall(batch, r.usage);
+        this._logCall(batch, r.usage, product);
         if (r.success) {
           results.analysis = r.analysis;
           results.analysisFallback = false;
@@ -605,7 +623,7 @@ export class BatchManager {
       if (!results.copy || results.copyFallback) {
         this._setStep(batch, product, 'copy', 'running');
         const r = await ark.generateCopy(product, results.analysis);
-        this._logCall(batch, r.usage);
+        this._logCall(batch, r.usage, product);
         if (r.success) {
           // Si la voz se había hecho con el texto genérico, hay que regenerarla con el nuevo guion
           if (results.copyFallback) fs.rmSync(voicePath, { force: true });
@@ -631,7 +649,7 @@ export class BatchManager {
       if (!fileOk(voicePath)) {
         this._setStep(batch, product, 'voice', 'running');
         const r = await ark.generateVoice(results.copy.guion_voz, voicePath);
-        this._logCall(batch, r.usage);
+        this._logCall(batch, r.usage, product);
         if (r.success) {
           this._setStep(batch, product, 'voice', 'completed', { ms: r.ms });
         } else {
@@ -658,7 +676,7 @@ export class BatchManager {
           if (i > 0 && fileOk(scenePaths[0])) reference = toDataUri(fs.readFileSync(scenePaths[0]));
 
           const r = await ark.generateSceneImage(prompts[`escena${i + 1}`], scenePaths[i], reference);
-          this._logCall(batch, r.usage);
+          this._logCall(batch, r.usage, product);
           if (!r.success) sceneErrors.push(`Escena ${i + 1}: ${r.error}`);
         }
       }
@@ -684,10 +702,8 @@ export class BatchManager {
 
           // Si ya había una tarea creada (p. ej. el servidor se reinició), se reanuda en lugar de pagar otra.
           if (!results.clipTaskId) {
-            const prompt = `Movimiento de cámara lento y cinematográfico alrededor de ${product.nombre}, ` +
-              'iluminación de estudio, movimiento suave y elegante, estilo anuncio publicitario, sin texto';
-            const created = await ark.createVideoClip(clipImage, prompt);
-            this._logCall(batch, created.usage);
+            const created = await ark.createVideoClip(clipImage, this._clipPrompt(product));
+            this._logCall(batch, created.usage, product);
             if (created.success) {
               results.clipTaskId = created.taskId;
               this.save(batch);
@@ -701,7 +717,7 @@ export class BatchManager {
               onStatus: (status) => this._setStep(batch, product, 'videoClip', 'running', { detail: status })
             });
             if (waited.success) {
-              this._logCall(batch, waited.usage);
+              this._logCall(batch, waited.usage, product);
               results.clipTaskId = null;
               this._setStep(batch, product, 'videoClip', 'completed', { ms: Date.now() - clipStart, detail: '' });
             } else {
@@ -718,23 +734,7 @@ export class BatchManager {
       // --- 6. Composición final (ffmpeg) -----------------------------------------------
       this._setStep(batch, product, 'composition', 'running');
       const composeStart = Date.now();
-      const copy = results.copy || {};
-      const composer = new VideoComposer(productDir);
-      await composer.composeVideo({
-        scenePaths,
-        clipPath,
-        audioPath: voicePath,
-        texts: {
-          escenas: [copy.texto_escena_1, copy.texto_escena_2, copy.texto_escena_3],
-          cta: copy.cta
-        },
-        outputPath: this.finalVideoPath(batch, product.index)
-      });
-      try {
-        await extractPoster(this.finalVideoPath(batch, product.index), this.posterPath(batch, product.index));
-      } catch (e) {
-        console.warn(`Producto ${product.index}: no se pudo sacar la miniatura (${e.message})`);
-      }
+      await this._compose(batch, product);
       this._setStep(batch, product, 'composition', 'completed', { ms: Date.now() - composeStart });
 
       product.status = 'completed';
@@ -751,6 +751,32 @@ export class BatchManager {
     }
 
     this.emitBatch(batch);
+  }
+
+  _clipPrompt(product) {
+    return `Movimiento de cámara lento y cinematográfico alrededor de ${product.nombre}, ` +
+      'iluminación de estudio, movimiento suave y elegante, estilo anuncio publicitario, sin texto';
+  }
+
+  /** Une escenas, clip, voz y textos en el video final (ffmpeg, sin llamadas a la API). */
+  async _compose(batch, product) {
+    const productDir = this._productDir(batch, product);
+    const copy = product.results.copy || {};
+    await new VideoComposer(productDir).composeVideo({
+      scenePaths: [1, 2, 3].map(n => path.join(productDir, `scene_${n}.jpg`)),
+      clipPath: path.join(productDir, 'clip.mp4'),
+      audioPath: path.join(productDir, 'voice.mp3'),
+      texts: {
+        escenas: [copy.texto_escena_1, copy.texto_escena_2, copy.texto_escena_3],
+        cta: copy.cta
+      },
+      outputPath: this.finalVideoPath(batch, product.index)
+    });
+    try {
+      await extractPoster(this.finalVideoPath(batch, product.index), this.posterPath(batch, product.index));
+    } catch (e) {
+      console.warn(`Producto ${product.index}: no se pudo sacar la miniatura (${e.message})`);
+    }
   }
 
   /** Lee la foto (ruta local relativa al proyecto o URL http/https) y la devuelve como data URI. */
@@ -778,5 +804,8 @@ export class BatchManager {
     return toDataUri(buffer);
   }
 }
+
+// Revisión: editar, regenerar, comparar, aprobar y exportar
+Object.assign(BatchManager.prototype, reviewMethods);
 
 export default BatchManager;

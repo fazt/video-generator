@@ -282,13 +282,14 @@ Devuelve SOLO un JSON válido sin explicaciones:
    * Paso 3: Generar voz con Seed-Audio 1.5 (POST /contents/generations, síncrono).
    * El modelo recibe un prompt que describe al locutor y el texto exacto entre comillas.
    */
-  async generateVoice(guion, outputPath) {
+  async generateVoice(guion, outputPath, { comment = '' } = {}) {
     const startTime = Date.now();
     const textoNormalizado = normalizeForTTS(guion).replace(/"/g, "'");
 
     const prompt = 'Locutora publicitaria de unos 30 años, hablante nativa de español latinoamericano neutro, ' +
       'voz cálida, clara y enérgica, con ritmo dinámico de anuncio para redes sociales y una sonrisa en la voz. ' +
       'Solo voz, sin música de fondo ni efectos de sonido. ' +
+      (comment ? `Indicación de la revisión: ${comment.replace(/"/g, "'")}. ` : '') +
       `Dice: "${textoNormalizado}"`;
 
     const content = [{ type: 'text', text: prompt }];

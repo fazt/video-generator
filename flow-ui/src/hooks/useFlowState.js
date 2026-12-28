@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 
 // Definición de pasos/nodos del flujo
 export const STEPS = [
-  { id: 'csv', name: 'CSV', icon: '📄', model: null, description: 'Datos del producto cargados' },
-  { id: 'analysis', name: 'Análisis', icon: '🔍', model: 'seed-2-0-lite-260428', description: 'Análisis de producto con LLM' },
-  { id: 'copy', name: 'Copy', icon: '✍️', model: 'seed-2-0-lite-260428', description: 'Generación de guion y textos' },
-  { id: 'voice', name: 'Voz', icon: '🎙️', model: 'dola-seed-audio-1-5-261128', description: 'Generación de narración' },
-  { id: 'images', name: 'Imágenes', icon: '🖼️', model: 'dola-seedream-5-5-261028', description: 'Generación de 3 escenas' },
-  { id: 'videoClip', name: 'Clip', icon: '🎬', model: 'seedance-1-0-pro-fast-251015', description: 'Animación de imagen a video' },
-  { id: 'composition', name: 'Composición', icon: '⚡', model: 'ffmpeg', description: 'Montaje final del video' },
-  { id: 'video', name: 'Video Final', icon: '✅', model: null, description: 'Video listo para descargar' },
+  { id: 'csv', name: 'CSV', model: null, description: 'Datos del producto cargados' },
+  { id: 'analysis', name: 'Análisis', model: 'seed-2-0-lite-260428', description: 'Análisis de producto con LLM' },
+  { id: 'copy', name: 'Texto', model: 'seed-2-0-lite-260428', description: 'Generación de guion y textos' },
+  { id: 'voice', name: 'Voz', model: 'dola-seed-audio-1-5-261128', description: 'Generación de narración' },
+  { id: 'images', name: 'Imágenes', model: 'dola-seedream-5-5-261028', description: 'Generación de 3 escenas' },
+  { id: 'videoClip', name: 'Clip', model: 'seedance-1-0-pro-fast-251015', description: 'Animación de imagen a video' },
+  { id: 'composition', name: 'Montaje', model: 'ffmpeg', description: 'Montaje final del video' },
+  { id: 'video', name: 'Video final', model: null, description: 'Revisar, aprobar y exportar' },
 ];
 
 // Pasos que el servidor ejecuta, en orden, para cada producto
@@ -24,10 +24,10 @@ export const LAYOUT = {
   startX: 50,
   nodeY: 0,
   cols: 4,
-  stepX: 290,       // casilla (240) + separación
-  rowY: 340,        // distancia entre filas (deja sitio a las fichas)
-  tokenDY: 130,     // primera ficha, debajo de su casilla
-  tokenGap: 44,     // separación entre fichas en la misma casilla
+  stepX: 400,       // casilla (330) + separación
+  rowY: 390,        // distancia entre filas (deja sitio a las fichas)
+  tokenDY: 196,     // primera ficha, debajo de su casilla
+  tokenGap: 56,     // separación entre fichas en la misma casilla
   tokenLanes: 3,    // espacio reservado al encuadrar (el servidor procesa 2 en paralelo por defecto)
 };
 
@@ -75,7 +75,7 @@ export function getStepStatus(product, stepId) {
 function countsFor(products, stepId) {
   const total = products.length;
   if (stepId === 'csv') return { total };
-  if (stepId === 'video') return { total, done: products.filter((p) => p.videoReady).length };
+  if (stepId === 'video') return { total, done: products.filter((p) => p.videoReady).length, approved: products.filter((p) => p.review?.approved).length };
   let done = 0;
   let error = 0;
   for (const p of products) {
@@ -275,14 +275,12 @@ export function useFlowState() {
       }
     });
 
-    // Lote terminado
+    // Lote terminado (la conexión sigue abierta: la revisión también se ve en vivo)
     es.addEventListener('batch_complete', (event) => {
       try {
         const data = JSON.parse(event.data);
         setBatch(data);
         if (data.products) setProducts(data.products);
-        setIsConnected(false);
-        es.close();
       } catch (e) {
         console.error('Error parseando SSE batch_complete:', e);
       }
