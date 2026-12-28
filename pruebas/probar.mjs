@@ -156,7 +156,7 @@ try {
     await new Promise((r) => setTimeout(r, 800));
     app = await startApp({ baseUrl: mock.baseUrl, port: 4391, outputDir, maxSpend });
   };
-  const limit = usd + 0.6;
+  const limit = usd + 0.89;
   await restart(limit);
   assert.equal(await spent(), usd);
   const capped = (await upload()).data.batchId;
@@ -202,15 +202,15 @@ try {
 
   // Dos lotes a la vez: el tope se comprueba también en cada llamada, y las piezas ya pagadas se conservan
   usd = await spent();
-  await restart(usd + 0.35);
+  await restart(usd + 0.5);
   const pair = [(await upload()).data.batchId, (await upload()).data.batchId];
   n = mock.calls.length;
   await Promise.all(pair.map((b) => call(`/api/batch/${b}/start`, 'POST')));
   const ended = await Promise.all(pair.map((b) => until(b, (x) => x.status !== 'running')));
   assert.ok(ended.every((b) => b.status === 'stopped' && b.failedProducts === 0));
-  assert.ok(await spent() <= usd + 0.35, `${await spent()}`);
+  assert.ok(await spent() <= usd + 0.5, `${await spent()}`);
   assert.ok(ended.some((b) => b.products[0].status === 'pending' && b.products[0].assets.sceneUrls.length));
-  ok(`dos lotes a la vez tampoco lo pasan: ${(await spent() - usd).toFixed(2)} de 0.35 USD`);
+  ok(`dos lotes a la vez tampoco lo pasan: ${(await spent() - usd).toFixed(2)} de 0.50 USD`);
 
   // Si el archivo del gasto se daña, no se adivina: se bloquea
   fs.writeFileSync(path.join(outputDir, 'gasto.json'), '{roto');

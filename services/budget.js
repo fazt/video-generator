@@ -12,7 +12,7 @@ const PRICE = {
   imageInput: 0.008,        // por imagen de referencia
   video: 0.001 / 1000       // por token de video
 };
-const CLIP_TOKENS = 104000; // un clip de 5 s
+const CLIP_TOKENS = 247000; // un clip de 5 s a 1080p
 
 /** Antes de llamar se cuenta por lo alto; al terminar se ajusta con lo que diga la API. */
 export const estimate = {

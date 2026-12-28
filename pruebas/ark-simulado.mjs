@@ -50,7 +50,7 @@ export async function startMock({ port = 0, delay = 1 } = {}) {
     if (req.method === 'GET' && route.startsWith('/contents/generations/tasks/')) {
       const age = (Date.now() - tasks.get(route.split('/').pop())) / 1000 / (delay || 0.01);
       return json(200, age < 1 ? { status: 'queued' } : age < 6 ? { status: 'running' }
-        : { status: 'succeeded', content: { video_url: fileUrl('clip.mp4') }, usage: { completion_tokens: 104000 } });
+        : { status: 'succeeded', content: { video_url: fileUrl('clip.mp4') }, usage: { completion_tokens: 246840 } });
     }
 
     const prompt = body.prompt || body.content?.[0]?.text || JSON.stringify(body.messages || '');

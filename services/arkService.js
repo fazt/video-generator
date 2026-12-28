@@ -579,7 +579,8 @@ Devuelve SOLO un JSON válido sin explicaciones:
           return { success: false, error: `No se pudo descargar el clip: ${describeError(error)}` };
         }
         const tokens = result.usage?.completion_tokens;
-        if (tokens) this.budget.adjust(actual.clip(tokens) - estimate.clip()); // al crearlo se contó un clip típico
+        const extra = tokens ? actual.clip(tokens) - estimate.clip() : 0; // al crearlo se contó un clip típico
+        if (extra) this.budget.adjust(extra);
         return {
           success: true,
           videoPath: outputPath,
@@ -588,6 +589,7 @@ Devuelve SOLO un JSON válido sin explicaciones:
             step: 'download_video',
             task_id: taskId,
             output_tokens: tokens || 0,
+            usd_lista: Math.round(extra * 1e6) / 1e6, // ajuste sobre lo anotado al crearlo
             ms: Date.now() - startTime
           }
         };
